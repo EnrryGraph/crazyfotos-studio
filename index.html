@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrazyFotos Studio — Editor de fotos y vista previa RAW</title>
+  <meta name="description" content="Edita JPG, PNG y WebP en tu navegador. Abre la vista previa integrada de algunos archivos RAW compatibles; ajusta luz y color con zoom y retoque local." />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <div class="brush-cursor" id="brushCursor"></div>
+
+  <div class="container">
+    <header>
+      <a href="#" class="brand">
+        <span class="brand-dot"></span>
+        Crazy<span>Fotos</span>
+      </a>
+      <nav>
+        <a href="#estudio">Editor de fotos</a>
+        <a href="#novedades" class="lr-badge-nav">
+          <span class="lr-icon-mini">v2.3</span>
+          Novedades
+        </a>
+        <a href="#galeria">Muestras</a>
+        <button class="btn-pill btn-red" data-cf-handler-0="">Subir RAW / Foto</button>
+      </nav>
+    </header>
+
+    <section class="hero" id="estudio">
+      <div class="eyebrow-pill">CrazyFotos Studio · Web & Móvil · RAW, JPG, PNG y WebP</div>
+      <div class="hero-header">
+        <h1>Edita tus <span class="accent-word">fotos</span>, haz zoom y retoca con precisión.</h1>
+        <p class="hero-sub">          Edita JPG, PNG y WebP localmente. Algunos RAW permiten extraer su vista previa integrada; esa vista previa no equivale a un revelado del sensor.
+        </p>
+      </div>
+
+      <!-- Interactive RAW & Retouch Processor -->
+      <div class="workspace">
+        <div class="stage-wrapper">
+          <!-- Primary Tools Bar -->
+          <div class="tool-bar">
+            <div class="tool-group">
+              <button class="tool-btn active" id="toolCompare" data-cf-handler-1="">
+                <svg viewBox="0 0 24 24"><path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>
+                Comparar
+              </button>
+              <button class="tool-btn" id="toolHeal" data-cf-handler-2="">
+                <svg viewBox="0 0 24 24"><path d="M15 4l5 5L8 21H3v-5L15 4z"/></svg>
+                Retocar manchas
+              </button>
+              <button class="tool-btn" id="toolRedEye" data-cf-handler-3="">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/></svg>
+                Ojos Rojos
+              </button>
+              <button class="tool-btn" id="toolPan" data-cf-handler-4="" title="Mover foto cuando tiene zoom">
+                <svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M19 9l3 3-3 3M9 19l3 3 3-3M2 12h20M12 2v20"/></svg>
+                Mover
+              </button>
+            </div>
+
+            <div class="tool-group">
+              <button class="tool-btn" data-cf-handler-5="" title="Deshacer último toque">
+                <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+                Deshacer
+              </button>
+            </div>
+          </div>
+
+          <!-- Secondary Bar: Brush/Circle Selector, Brush Sizes & Zoom Controls -->
+          <div class="sub-tool-bar">
+            <div class="retouch-options" id="retouchOptionsWrap">
+              <div class="mode-pill-group" id="healModeGroup" title="Forma de retoque">
+                <button class="mode-pill active" id="modeBrush" data-cf-handler-6="">Pincel (Trazo)</button>
+                <button class="mode-pill" id="modeCircle" data-cf-handler-7="">Círculo (Puntual)</button>
+              </div>
+
+              <div class="brush-control">
+                <span>Tamaño: <strong id="brushSizeVal" style="color: var(--text-primary);">22px</strong></span>
+                <input type="range" id="brushSize" min="6" max="80" value="22" data-cf-handler-8="" />
+                <div class="size-presets">
+                  <button class="size-dot-btn" data-cf-handler-9="">S</button>
+                  <button class="size-dot-btn" data-cf-handler-10="">M</button>
+                  <button class="size-dot-btn" data-cf-handler-11="">L</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="zoom-controls" title="Zoom de la foto (también puedes usar la rueda del ratón)">
+              <button class="zoom-btn" data-cf-handler-12="">−</button>
+              <span class="zoom-readout" id="zoomReadout">100%</span>
+              <button class="zoom-btn" data-cf-handler-13="">+</button>
+              <button class="zoom-btn" data-cf-handler-14="">1:1</button>
+            </div>
+          </div>
+
+          <!-- Dropzone & Zoomable Canvas Stage -->
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/tiff,.jpg,.jpeg,.png,.webp,.tif,.tiff,.dng,.raw,.cr2,.cr3,.nef,.nrw,.arw,.srf,.sr2,.raf,.orf,.rw2,.pef,.srw,.3fr" hidden />
+
+            <div class="raw-loader" id="rawLoader">
+              <div class="spinner"></div>
+              <strong style="font-size: 14px;" id="rawLoaderTitle">Analizando archivo RAW...</strong>
+              <span style="font-size: 12px; color: var(--text-secondary);" id="rawLoaderSub">Extrayendo imagen en este dispositivo</span>
+            </div>
+
+            <div class="drop-empty" id="dropEmpty">
+              <h3>Arrastra un archivo RAW o fotografía aquí</h3>
+              <p>JPG, PNG, WebP y RAW compatibles hasta 100 MB por archivo y 48 megapíxeles. Las fotos grandes pueden tardar más y necesitan suficiente memoria. Los RAW usan su vista previa integrada; el procesamiento ocurre en tu dispositivo.</p>
+              <div class="raw-chips">
+                <span class="raw-chip highlight">DNG</span>
+                <span class="raw-chip highlight">CR2 / CR3</span>
+                <span class="raw-chip highlight">NEF</span>
+                <span class="raw-chip highlight">ARW</span>
+                <span class="raw-chip highlight">RAF</span>
+                <span class="raw-chip highlight">ORF / RW2</span>
+                <span class="raw-chip">JPG / PNG / WebP</span>
+              </div>
+              <div class="drop-actions">
+                <button class="btn-pill btn-red" data-cf-handler-15="">Seleccionar archivo</button>
+                <button class="btn-pill btn-subtle" data-cf-handler-16="">Probar con retrato</button>
+              </div>
+            </div>
+
+            <div class="compare-stage" id="compareStage">
+              <span class="split-badge badge-left">Original</span>
+              <span class="split-badge badge-right">Editado</span>
+              <div class="raw-mode-banner" id="rawModeBanner">Vista previa RAW integrada</div>
+              <div class="canvas-viewport" id="canvasViewport">
+                <canvas id="editedCanvas"></canvas>
+                <canvas id="originalCanvas"></canvas>
+              </div>
+              <div class="split-handle" id="splitHandle" role="slider" tabindex="0" aria-label="Comparar original y editado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
+              <div class="tool-hint-toast" id="toolHint">Pincel activo: arrastra sobre imperfecciones · Rueda del ratón para Zoom</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Controls Panel -->
+        <div class="controls-panel">
+          <div>
+            <div class="panel-header">
+              <h2>Revelado & Retoque</h2>
+              <div class="file-meta-group">
+                <span class="format-tag" id="formatTag">RAW</span>
+                <span class="file-pill" id="fileNameBadge">Sin archivo</span>
+              </div>
+            </div>
+
+            <div class="section-label">Ajustes rápidos</div>
+            <div class="preset-row">
+              <button class="preset-btn active" data-cf-handler-17="">Natural</button>
+              <button class="preset-btn" data-cf-handler-18="">Cálido</button>
+              <button class="preset-btn" data-cf-handler-19="">B&N Plata</button>
+            </div>
+
+            <div class="section-label">Luz & Color</div>
+            <div class="sliders-group">
+              <div class="slider-item">
+                <label>Exposición <span id="valExposure">0</span></label>
+                <input type="range" id="exposure" min="-50" max="50" value="0" data-cf-handler-20="" />
+              </div>
+              <div class="slider-item">
+                <label>Contraste <span id="valContrast">0</span></label>
+                <input type="range" id="contrast" min="-40" max="60" value="0" data-cf-handler-21="" />
+              </div>
+              <div class="slider-item">
+                <label>Altas luces <span id="valHighlights">0</span></label>
+                <input type="range" id="highlights" min="-100" max="100" value="0" data-cf-handler-22="" />
+              </div>
+              <div class="slider-item">
+                <label>Sombras <span id="valShadows">0</span></label>
+                <input type="range" id="shadows" min="-100" max="100" value="0" data-cf-handler-23="" />
+              </div>
+              <div class="slider-item">
+                <label>Saturación <span id="valSaturation">0</span></label>
+                <input type="range" id="saturation" min="-100" max="100" value="0" data-cf-handler-24="" />
+              </div>
+              <div class="slider-item">
+                <label>Calidez (Balance blancos) <span id="valWarmth">0</span></label>
+                <input type="range" id="warmth" min="-40" max="50" value="0" data-cf-handler-25="" />
+              </div>
+            </div>
+
+            <div class="section-label">Suavizado & Nitidez</div>
+            <div class="sliders-group">
+              <div class="slider-item">
+                <label>Disminución de ruido <span id="valDenoise">0%</span></label>
+                <input type="range" id="denoise" min="0" max="100" value="0" data-cf-handler-26="" />
+              </div>
+              <div class="slider-item">
+                <label>Mejorar calidad / Nitidez <span id="valSharpen">0%</span></label>
+                <input type="range" id="sharpen" min="0" max="100" value="0" data-cf-handler-27="" />
+              </div>
+            </div>
+
+            <div class="upscale-card">
+              <div class="upscale-info">
+                <h4>Tamaño de salida</h4>
+                <span>Reescalado bicúbico al exportar</span>
+              </div>
+              <select id="upscaleFactor" class="upscale-select" data-cf-handler-28="">
+                <option value="1">1× Original</option>
+                <option value="2">2× HD</option>
+                <option value="4">4× Ultra</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="export-box">
+            <div class="export-info">
+              <span>Salida local</span>
+              <strong id="resolutionLabel">—</strong>
+            </div>
+            <label for="exportFormat" class="section-label" style="margin: 0;">Formato</label>
+            <select id="exportFormat" class="upscale-select" aria-label="Formato de exportación">
+              <option value="image/png">PNG sin pérdida</option>
+              <option value="image/jpeg">JPEG (calidad 92%)</option>
+            </select>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn-pill btn-subtle" style="flex: 1;" data-cf-handler-29="">Restaurar</button>
+              <button class="btn-pill btn-red" style="flex: 2;" data-cf-handler-30="">Descargar foto</button>
+            </div>
+          </div>
+          <section class="projects-box" aria-labelledby="projectsTitle">
+            <div class="projects-heading">
+              <div>
+                <h3 id="projectsTitle">Mis proyectos en este dispositivo</h3>
+                <p>Guarda la imagen y los ajustes en este navegador. No se suben a internet.</p>
+              </div>
+              <button type="button" class="btn-pill btn-subtle" id="saveProject">Guardar proyecto</button>
+            </div>
+            <p class="projects-status" id="projectsStatus" role="status" aria-live="polite"></p>
+            <div class="projects-list" id="projectsList" aria-label="Proyectos guardados"></div>
+            <p class="projects-footnote">Los proyectos se pierden si borras los datos de este sitio. Descarga una copia final de tus fotos.</p>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- New Updates & Lightweight Architecture Section -->
+    <section class="lr-section" id="novedades">
+      <div class="lr-card">
+        <div>
+          <div class="lr-header-tag">
+            <div class="lr-tile">Actualización v2.3</div>
+            <span class="eyebrow-neutral" style="margin-bottom: 0;">Experiencia unificada Web & Móvil</span>
+          </div>
+          <h2>Misma potencia en escritorio y teléfono, con gestos multitáctiles.</h2>
+          <p>
+            Esta actualización adapta todo el estudio a pantallas táctiles y móviles: pellizca con dos dedos para hacer zoom hasta 400%, desliza con dos dedos para encuadrar y retoca manchas con pincel o círculo usando el dedo o el ratón.
+          </p>
+          <div class="lr-actions">
+            <button class="btn-pill btn-red" data-cf-handler-31="">Abrir archivo RAW o foto</button>
+          </div>
+        </div>
+
+        <div class="lr-workflow-box">
+          <div class="lr-step">
+            <div class="lr-step-num">1</div>
+            <div>
+              <h4>Gestos multitáctiles (Pinch-to-Zoom y Paneo)</h4>
+              <span>Pellizca con dos dedos para acercar o alejar y arrastra con dos dedos en cualquier herramienta.</span>
+            </div>
+          </div>
+          <div class="lr-step">
+            <div class="lr-step-num">2</div>
+            <div>
+              <h4>Pincel continuo y Círculo puntual táctiles (S / M / L)</h4>
+              <span>Barras desplazables con botones amplios de 40px para retocar cómodamente desde el teléfono.</span>
+            </div>
+          </div>
+          <div class="lr-step">
+            <div class="lr-step-num">3</div>
+            <div>
+              <h4>Interfaz ligera y adaptable (100dvh)</h4>
+              <span>Lienzo dinámico sin desbordamiento horizontal y procesamiento local sin subir archivos.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lightweight Gallery (Lazy loaded & compressed thumbnails) -->
+    <section class="gallery-section" id="galeria">
+      <div class="eyebrow-neutral">Haz clic en una toma de prueba para abrirla en el estudio</div>
+      <div class="gallery-top">
+        <h2>Galería de prueba</h2>
+      </div>
+
+      <div class="bento-grid">
+        <article class="photo-card span-8" data-cf-handler-32="">
+          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=800&q=75" alt="Desierto" />
+          <div class="photo-overlay">
+            <span>monolitos_01.jpg · 35mm</span>
+            <span class="tag-load">Abrir en estudio</span>
+          </div>
+        </article>
+
+        <article class="photo-card span-4" data-cf-handler-33="">
+          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=640&q=75" alt="Retrato" />
+          <div class="photo-overlay">
+            <span>retrato_piel_02.jpg · 85mm</span>
+            <span class="tag-load">Probar pincel</span>
+          </div>
+        </article>
+
+        <article class="photo-card span-4-row2" data-cf-handler-34="">
+          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&fit=crop&w=640&q=75" alt="Sahara" />
+          <div class="photo-overlay">
+            <span>sahara_luz_03.jpg · 85mm</span>
+            <span class="tag-load">Abrir en estudio</span>
+          </div>
+        </article>
+
+        <article class="photo-card span-4-row2" data-cf-handler-35="">
+          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=640&q=75" alt="Atardecer" />
+          <div class="photo-overlay">
+            <span>contraluz_nocturno_04.jpg · ISO 3200</span>
+            <span class="tag-load">Probar anti-ruido</span>
+          </div>
+        </article>
+
+        <article class="photo-card span-4-row2" data-cf-handler-36="">
+          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=640&q=75" alt="Cañón" />
+          <div class="photo-overlay">
+            <span>canon_rojo_05.jpg · 24mm</span>
+            <span class="tag-load">Abrir en estudio</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      <span>© 2026 <strong style="color: var(--text-primary);">Crazy<span style="color: var(--brand-red);">Fotos</span></strong> — Revelador RAW & Editor de fotos local</span>
+      <span>Sin dependencias pesadas · Procesamiento en navegador</span>
+    </footer>
+  </div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
