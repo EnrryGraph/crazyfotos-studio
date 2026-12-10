@@ -1411,3 +1411,21 @@
     .batch-pick .btn-pill { min-width: 220px; padding-top: 14px; padding-bottom: 14px; font-size: 15px; }
     .hero-title { font-size: clamp(26px, 3.4vw, 42px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; max-width: 700px; }
     @media (max-width: 640px) { .batch-intro h1 { max-width: none; } }
+
+    /* Elegir carpeta: Google Drive (principal) y carpeta del ordenador */
+    .batch-pick-buttons { display: flex; flex-direction: column; gap: 10px; }
+    .batch-pick-drive { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+    .batch-pick-drive[hidden] { display: none; }
+    .batch-link { margin-top: 14px; display: grid; gap: 6px; }
+    .batch-link[hidden] { display: none; }
+    .batch-link label { font-size: 12px; color: var(--text-secondary); }
+    .batch-link-row { display: flex; gap: 8px; }
+    .batch-link-row input {
+      flex: 1; min-width: 0; padding: 10px 14px; border-radius: var(--radius-pill);
+      background: var(--surface-elevated); border: 1px solid var(--border); color: var(--text-primary); font: inherit; font-size: 13px;
+    }
+    .batch-link-row input:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 1px; }
+    .batch-dest a { color: #ff6b78; font-weight: 600; }
+    .batch-pick { min-width: 0; }
+    .batch-pick .batch-link-row .btn-pill { flex: none; width: auto; min-width: 0; padding: 10px 18px; font-size: 13px; }
+    .batch-link, .batch-pick-buttons { width: 100%; max-width: 420px; }

@@ -41,9 +41,15 @@
   const progressText = $('batchProgressText');
   const destLabel = $('batchDest');
 
-  let dirHandle = null;   // set when the browser can write into the folder
+  const drive = window.CrazyDrive;
+  const driveBtn = $('batchPickDrive');
+  const linkForm = $('batchLinkForm');
+  const linkInput = $('batchLink');
+
+  let dirHandle = null;   // set when the browser can write into the local folder
+  let driveFolder = null; // { id, name } when the photos come from Google Drive
   let folderName = '';
-  let items = [];         // { file, name, ext, isRaw, include, status, error, li, srcBlob, srcCanvas, fullW, fullH }
+  let items = [];         // { file | drive, name, ext, isRaw, size, include, status, error, li, srcBlob, srcCanvas, fullW, fullH }
   let selected = null;
   let previewBase = null; // the selected photo, scaled to PREVIEW_EDGE, unstyled
   let busy = false;
@@ -69,6 +75,7 @@
         if (entry.kind === 'file') files.push(await entry.getFile());
       }
       dirHandle = handle;
+      driveFolder = null;
       loadFolder(handle.name, files);
     } catch (err) {
       if (err?.name !== 'AbortError') summary.textContent = `No se pudo abrir la carpeta: ${err.message}`;
@@ -82,9 +89,61 @@
     // Only the photos directly inside the chosen folder, not in its subfolders.
     const top = all.filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);
     dirHandle = null;
+    driveFolder = null;
     loadFolder((all[0].webkitRelativePath || '').split('/')[0] || 'carpeta', top);
   });
 
+  /* ── Google Drive: the main option when it is set up ─────────────────── */
+  if (drive?.configured) {
+    driveBtn.hidden = false;
+    linkForm.hidden = false;
+    pickBtn.classList.replace('btn-red', 'btn-subtle');
+    pickBtn.textContent = 'Elegir carpeta del ordenador';
+  }
+
+  async function openDriveFolder(getFolder) {
+    if (busy) return;
+    const prevText = summary.textContent;
+    try {
+      await drive.connect();                    // Google sign-in (popup) on first use
+      const folder = await getFolder();
+      if (!folder) return;                      // picker closed
+      summary.textContent = `Leyendo «${folder.name}» en Google Drive…`;
+      const files = await drive.listFolder(folder.id);
+      dirHandle = null;
+      driveFolder = folder;
+      loadFolder(folder.name, files.map(f => ({ name: f.name, drive: f })));
+    } catch (err) {
+      summary.textContent = err?.name === 'AbortError' ? prevText : `No se pudo abrir la carpeta de Drive: ${err.message}`;
+    }
+  }
+
+  driveBtn.addEventListener('click', () => openDriveFolder(() => drive.pickFolder()));
+
+  linkForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = drive.folderIdFromLink(linkInput.value);
+    if (!id) {
+      summary.textContent = 'Ese enlace no parece de una carpeta de Google Drive. Cópialo desde Drive con «Compartir» → «Copiar enlace».';
+      linkInput.focus();
+      return;
+    }
+    openDriveFolder(() => drive.getFolder(id));
+  });
+
+  // Local photos are already Files; Drive photos are downloaded the first time they are needed.
+  function getFile(it) {
+    if (it.file) return Promise.resolve(it.file);
+    if (!it.filePromise) {
+      if (it.size > 100 * 1024 * 1024) return Promise.reject(new Error('supera los 100 MB'));
+      it.filePromise = drive.download(it.drive)
+        .then(f => (it.file = f))
+        .catch(err => { it.filePromise = null; throw err; });
+    }
+    return it.filePromise;
+  }
+
+  // entries: Files (local) or { name, drive } descriptors (Google Drive).
   function loadFolder(name, files) {
     thumbGeneration++;
     thumbQueue = [];
@@ -95,7 +154,18 @@
     for (const file of files) {
       if (file.name.startsWith('.') || file.name.toLowerCase() === 'desktop.ini') continue;
       const ext = extOf(file.name);
-      if (isPhotoExt(ext)) photos.push({ file, name: file.name, ext, isRaw: rawExtensions.has(ext), include: true, status: 'pending' });
+      if (isPhotoExt(ext)) {
+        photos.push({
+          file: file.drive ? null : file,
+          drive: file.drive || null,
+          name: file.name,
+          ext,
+          isRaw: rawExtensions.has(ext),
+          size: file.drive ? file.drive.size : file.size,
+          include: true,
+          status: 'pending'
+        });
+      }
       else { const k = (ext || 'sin extensión').toUpperCase(); ignored[k] = (ignored[k] || 0) + 1; }
     }
     items = photos.sort(byName);
@@ -110,7 +180,9 @@
       : `«${name}» no tiene fotos JPG, PNG, WebP ni RAW.` + (ignoredTotal ? ` Se ignoraron ${ignoredTotal} archivos (${Object.keys(ignored).join(', ')}).` : '');
 
     body.hidden = items.length === 0;
-    destLabel.textContent = dirHandle
+    destLabel.textContent = driveFolder
+      ? `Se guardarán en tu Google Drive, en «${name} / ${OUTPUT_FOLDER}». Si ya existe una copia con el mismo nombre, se reemplaza.`
+      : dirHandle
       ? `Se guardarán en «${name} / ${OUTPUT_FOLDER}». Si ya existe una copia con el mismo nombre, se reemplaza.`
       : `Tu navegador no deja guardar dentro de la carpeta, así que al terminar se descargará «${OUTPUT_FOLDER}.zip». Para guardar directo en la carpeta usa Chrome o Edge (en Brave: activa brave://flags/#file-system-access-api).`;
     progress.hidden = true;
@@ -188,7 +260,7 @@
   /* ── Decoding (JPG/PNG/WebP directly; RAW via its embedded JPEG preview) ── */
   async function rawSource(it) {
     if (it.srcBlob || it.srcCanvas) return;
-    const buffer = await it.file.arrayBuffer();
+    const buffer = await (await getFile(it)).arrayBuffer();
     const ranges = (await findEmbeddedJpegRanges(buffer)).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
     for (const [start, end] of ranges) {
       const blob = new Blob([new Uint8Array(buffer, start, end - start)], { type: 'image/jpeg' });
@@ -211,7 +283,7 @@
       if (it.srcCanvas) return it.srcCanvas;
       return createImageBitmap(it.srcBlob, { imageOrientation: 'from-image' });
     }
-    return createImageBitmap(it.file, { imageOrientation: 'from-image' });
+    return createImageBitmap(await getFile(it), { imageOrientation: 'from-image' });
   }
 
   const release = (d) => { if (d && typeof d.close === 'function') d.close(); };
@@ -237,7 +309,23 @@
       makeThumb(it, gen).finally(() => { thumbRunning--; pumpThumbs(); });
     }
   }
+  // Drive already has a small preview of each photo: use it instead of downloading the photo.
+  function driveThumb(it) {
+    return new Promise((resolve) => {
+      const link = it.drive?.thumbnailLink;
+      if (!link) { resolve(false); return; }
+      const img = new Image();
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => { it.thumbEl.replaceChildren(img); it.thumbEl.title = it.name; resolve(true); };
+      img.onerror = () => resolve(false);
+      img.src = link.replace(/=s\d+$/, '') + '=s400';
+    });
+  }
+
   async function makeThumb(it, gen) {
+    if (it.drive && await driveThumb(it)) return;
+    if (gen !== thumbGeneration) return;
     try {
       const src = await decode(it);
       it.fullW = src.width;
@@ -314,7 +402,7 @@
 
   editBtn.addEventListener('click', async () => {
     if (!selected || busy) return;
-    await handleUploadedFile(selected.file);
+    await handleUploadedFile(await getFile(selected));
     document.getElementById('estudio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
@@ -364,13 +452,14 @@
     editBtn.disabled = true;
     progress.hidden = false;
     window.addEventListener('beforeunload', blockUnload);
-    const zip = writeToFolder ? null : new ZipBuilder();
+    const zip = writeToFolder || driveFolder ? null : new ZipBuilder();
     let zipPart = 1;
     let outDir = null;
     let ok = 0;
 
     try {
       if (writeToFolder) outDir = await dirHandle.getDirectoryHandle(OUTPUT_FOLDER, { create: true });
+      const driveOut = driveFolder ? await drive.ensureSubfolder(driveFolder.id, OUTPUT_FOLDER) : null;
       for (let n = 0; n < todo.length; n++) {
         const it = todo[n];
         it.status = 'working';
@@ -382,7 +471,9 @@
         try {
           const blob = await improve(it, format);
           const name = outputName(it, format);
-          if (outDir) {
+          if (driveOut) {
+            await drive.saveFile(driveOut, name, blob);
+          } else if (outDir) {
             const fh = await outDir.getFileHandle(name, { create: true });
             const ws = await fh.createWritable();
             await ws.write(blob);
@@ -404,7 +495,16 @@
       progressFill.style.width = '100%';
       if (zip && zip.count) downloadBlob(zip.finish(), zipPart > 1 ? `${OUTPUT_FOLDER} (parte ${zipPart}).zip` : `${OUTPUT_FOLDER}.zip`);
       const failed = todo.length - ok;
-      const where = outDir ? `«${folderName} / ${OUTPUT_FOLDER}»` : 'el ZIP descargado';
+      const where = driveOut ? `tu Google Drive («${folderName} / ${OUTPUT_FOLDER}»)`
+        : outDir ? `«${folderName} / ${OUTPUT_FOLDER}»` : 'el ZIP descargado';
+      if (driveOut && ok) {
+        const a = document.createElement('a');
+        a.href = drive.folderUrl(driveOut);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Abrir las fotos mejoradas en Google Drive';
+        destLabel.replaceChildren(a);
+      }
       progressText.textContent = failed
         ? `${ok} de ${todo.length} fotos guardadas en ${where}. Las marcadas con «Error» no se pudieron mejorar (pasa el ratón por encima para ver el motivo).`
         : `Listo: ${ok} foto${ok === 1 ? '' : 's'} guardada${ok === 1 ? '' : 's'} en ${where}.`;
