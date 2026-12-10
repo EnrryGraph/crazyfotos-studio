@@ -1113,6 +1113,40 @@ const fileInput = document.getElementById('fileInput');
     document.getElementById('openStyleChooser').addEventListener('click', openStyleChooser);
 
     let exporting = false;
+    // Renders the open photo at full resolution with every adjustment and returns it as a file blob.
+    // Used by "Descargar foto" and by "Guardar en Google Drive" (drive.js).
+    async function renderEditorBlob(format, factor = 1) {
+      const fullW = workCanvas.width;
+      const fullH = workCanvas.height;
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = fullW;
+      fullCanvas.height = fullH;
+      renderAdjusted(fullCanvas.getContext('2d', { willReadFrequently: true }), workCanvas, fullW, fullH, readAdjustments(), 1, true);
+      const blob = await canvasToFileBlob(fullCanvas, format, factor, editedCanvas.style.filter === 'grayscale(100%)');
+      fullCanvas.width = fullCanvas.height = 0; // free memory early
+      return blob;
+    }
+
+    // Scales a rendered canvas by factor, adds a white background for JPEG, and encodes it.
+    async function canvasToFileBlob(canvas, format, factor = 1, monochrome = false) {
+      const out = document.createElement('canvas');
+      out.width = canvas.width * factor;
+      out.height = canvas.height * factor;
+      const ctx = out.getContext('2d');
+      if (format === 'image/jpeg') {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, out.width, out.height);
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (monochrome) ctx.filter = 'grayscale(100%)';
+      ctx.drawImage(canvas, 0, 0, out.width, out.height);
+      const blob = await new Promise(resolve => out.toBlob(resolve, format, 0.92));
+      out.width = out.height = 0;
+      if (!blob) throw new Error('blob');
+      return blob;
+    }
+
     async function exportPhoto() {
       if (!sourceImage) {
         notify("Primero sube un archivo RAW o fotografía, o haz clic en 'Probar con retrato'.", 'error');
@@ -1135,28 +1169,7 @@ const fileInput = document.getElementById('fileInput');
       await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
       try {
-        const fullCanvas = document.createElement('canvas');
-        fullCanvas.width = fullW;
-        fullCanvas.height = fullH;
-        renderAdjusted(fullCanvas.getContext('2d', { willReadFrequently: true }), workCanvas, fullW, fullH, readAdjustments(), 1, true);
-
-        const exportCanvas = document.createElement('canvas');
-        exportCanvas.width = fullW * factor;
-        exportCanvas.height = fullH * factor;
-        const eCtx = exportCanvas.getContext('2d');
-        if (format === 'image/jpeg') {
-          eCtx.fillStyle = '#ffffff';
-          eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-        }
-        eCtx.imageSmoothingEnabled = true;
-        eCtx.imageSmoothingQuality = 'high';
-        if (editedCanvas.style.filter === 'grayscale(100%)') eCtx.filter = 'grayscale(100%)';
-        eCtx.drawImage(fullCanvas, 0, 0, exportCanvas.width, exportCanvas.height);
-        fullCanvas.width = fullCanvas.height = 0; // free memory early
-
-        const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, format, 0.92));
-        exportCanvas.width = exportCanvas.height = 0;
-        if (!blob) throw new Error('blob');
+        const blob = await renderEditorBlob(format, factor);
         const link = document.createElement('a');
         link.download = `${currentFileName}_CrazyFotos_${factor}x.${format === 'image/jpeg' ? 'jpg' : 'png'}`;
         link.href = URL.createObjectURL(blob);

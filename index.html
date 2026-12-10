@@ -274,6 +274,7 @@
               <button class="btn-pill btn-subtle" style="flex: 1;" data-cf-handler-29="">Restaurar</button>
               <button class="btn-pill btn-red" style="flex: 2;" data-cf-handler-30="">Descargar foto</button>
             </div>
+            <button type="button" class="btn-pill btn-subtle drive-save" id="saveToDrive" hidden>Guardar en Google Drive</button>
           </div>
           <section class="projects-box" aria-labelledby="projectsTitle">
             <div class="projects-heading">
@@ -327,6 +328,38 @@
           </button>
         </div>
       </div>
+
+      <section class="drive-panel" id="drivePanel" aria-labelledby="driveTitle" hidden>
+        <div class="drive-intro">
+          <span class="brand-styles-kicker">Google Drive</span>
+          <h2 id="driveTitle">Mejora las fotos de una carpeta de Drive</h2>
+          <p>Elige una carpeta y sus fotos. CrazyFotos las mejora con el estilo que elijas y guarda las copias en la subcarpeta <strong>«Fotos mejoradas - CrazyFotos»</strong> dentro de esa misma carpeta. Tus originales no se tocan.</p>
+          <p class="drive-privacy">Las fotos van de tu Drive a tu navegador y de vuelta; no pasan por ningún servidor de CrazyFotos. La app solo ve la carpeta y las fotos que elijas.</p>
+        </div>
+        <div class="drive-steps">
+          <ol class="drive-step-list">
+            <li><button type="button" class="btn-pill btn-subtle" id="driveConnect">Conectar Google Drive</button></li>
+            <li><button type="button" class="btn-pill btn-subtle" id="drivePick" disabled>Elegir carpeta y fotos</button></li>
+            <li>
+              <fieldset class="drive-options">
+                <legend>Estilo</legend>
+                <label><input type="radio" name="driveStyle" value="oppein" checked> Oppein · cálido</label>
+                <label><input type="radio" name="driveStyle" value="alhaja"> Alhaja Home · frío</label>
+              </fieldset>
+              <label class="drive-format">Formato
+                <select id="driveFormat" class="upscale-select">
+                  <option value="image/jpeg">JPEG (calidad 92%)</option>
+                  <option value="image/png">PNG sin pérdida</option>
+                </select>
+              </label>
+            </li>
+            <li><button type="button" class="btn-pill btn-red" id="driveProcess" disabled>Mejorar y guardar en Drive</button></li>
+          </ol>
+          <p class="drive-folder" id="driveFolder"></p>
+          <p class="drive-status" id="driveStatus" role="status" aria-live="polite"></p>
+          <ul class="drive-files" id="driveFiles" aria-label="Fotos elegidas de Drive"></ul>
+        </div>
+      </section>
     </section>
 
     <!-- New Updates & Lightweight Architecture Section -->
@@ -429,5 +462,6 @@
   </div>
 
   <script src="/app.js" defer></script>
+  <script src="/drive.js" defer></script>
 </body>
 </html>
