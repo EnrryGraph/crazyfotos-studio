@@ -1,9 +1,9 @@
 // CrazyFotos Studio · Carpeta completa
-// Pick a folder (for example the Google Drive folder on the PC), see its photos as they are,
-// choose the Oppein or Alhaja Home style with a live preview, and save the improved copies to a
-// "Fotos mejoradas - CrazyFotos" subfolder of that same folder. Everything runs in this browser:
-// no photo is uploaded anywhere. Only photos are read (JPG, PNG, WebP and RAW); videos, audio and
-// other files are listed as ignored and never opened.
+// Pick photos from Google Drive or a folder on the computer, see them as they are, choose the
+// Oppein or Alhaja Home style with a live preview, and save the improved copies to a
+// "Fotos mejoradas - CrazyFotos" folder (in the user's own Drive, or inside the local folder).
+// Everything runs in this browser. Only photos are read (JPG, PNG, WebP and RAW); videos, audio
+// and other files are listed as ignored and never opened.
 //
 // Browsers with the File System Access API (Chrome, Edge) write straight into the folder.
 // Others (Brave by default, Firefox, Safari) read the folder and download the results as a ZIP.
@@ -43,11 +43,9 @@
 
   const drive = window.CrazyDrive;
   const driveBtn = $('batchPickDrive');
-  const linkForm = $('batchLinkForm');
-  const linkInput = $('batchLink');
 
   let dirHandle = null;   // set when the browser can write into the local folder
-  let driveFolder = null; // { id, name } when the photos come from Google Drive
+  let fromDrive = false;  // the photos come from Google Drive
   let folderName = '';
   let items = [];         // { file | drive, name, ext, isRaw, size, include, status, error, li, srcBlob, srcCanvas, fullW, fullH }
   let selected = null;
@@ -75,7 +73,7 @@
         if (entry.kind === 'file') files.push(await entry.getFile());
       }
       dirHandle = handle;
-      driveFolder = null;
+      fromDrive = false;
       loadFolder(handle.name, files);
     } catch (err) {
       if (err?.name !== 'AbortError') summary.textContent = `No se pudo abrir la carpeta: ${err.message}`;
@@ -89,46 +87,33 @@
     // Only the photos directly inside the chosen folder, not in its subfolders.
     const top = all.filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);
     dirHandle = null;
-    driveFolder = null;
+    fromDrive = false;
     loadFolder((all[0].webkitRelativePath || '').split('/')[0] || 'carpeta', top);
   });
 
   /* ── Google Drive: the main option when it is set up ─────────────────── */
   if (drive?.configured) {
     driveBtn.hidden = false;
-    linkForm.hidden = false;
     pickBtn.classList.replace('btn-red', 'btn-subtle');
     pickBtn.textContent = 'Elegir carpeta del ordenador';
   }
 
-  async function openDriveFolder(getFolder) {
+  driveBtn.addEventListener('click', async () => {
     if (busy) return;
     const prevText = summary.textContent;
     try {
       await drive.connect();                    // Google sign-in (popup) on first use
-      const folder = await getFolder();
-      if (!folder) return;                      // picker closed
-      summary.textContent = `Leyendo «${folder.name}» en Google Drive…`;
-      const files = await drive.listFolder(folder.id);
+      const picked = await drive.pickPhotos();
+      if (!picked?.length || busy) return;      // picker closed
+      summary.textContent = `Leyendo ${picked.length} foto${picked.length === 1 ? '' : 's'} de Google Drive…`;
+      const files = await drive.withDetails(picked);
+      if (busy) return;
       dirHandle = null;
-      driveFolder = folder;
-      loadFolder(folder.name, files.map(f => ({ name: f.name, drive: f })));
+      fromDrive = true;
+      loadFolder('Google Drive', files.map(f => ({ name: f.name, drive: f })));
     } catch (err) {
-      summary.textContent = err?.name === 'AbortError' ? prevText : `No se pudo abrir la carpeta de Drive: ${err.message}`;
+      summary.textContent = err?.name === 'AbortError' ? prevText : `No se pudieron abrir las fotos de Drive: ${err.message}`;
     }
-  }
-
-  driveBtn.addEventListener('click', () => openDriveFolder(() => drive.pickFolder()));
-
-  linkForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const id = drive.folderIdFromLink(linkInput.value);
-    if (!id) {
-      summary.textContent = 'Ese enlace no parece de una carpeta de Google Drive. Cópialo desde Drive con «Compartir» → «Copiar enlace».';
-      linkInput.focus();
-      return;
-    }
-    openDriveFolder(() => drive.getFolder(id));
   });
 
   // Local photos are already Files; Drive photos are downloaded the first time they are needed.
@@ -180,8 +165,8 @@
       : `«${name}» no tiene fotos JPG, PNG, WebP ni RAW.` + (ignoredTotal ? ` Se ignoraron ${ignoredTotal} archivos (${Object.keys(ignored).join(', ')}).` : '');
 
     body.hidden = items.length === 0;
-    destLabel.textContent = driveFolder
-      ? `Se guardarán en tu Google Drive, en «${name} / ${OUTPUT_FOLDER}». Si ya existe una copia con el mismo nombre, se reemplaza.`
+    destLabel.textContent = fromDrive
+      ? `Se guardarán en tu Google Drive, en la carpeta «${OUTPUT_FOLDER}» de «Mi unidad». Si repites una foto con el mismo estilo, se reemplaza su copia.`
       : dirHandle
       ? `Se guardarán en «${name} / ${OUTPUT_FOLDER}». Si ya existe una copia con el mismo nombre, se reemplaza.`
       : `Tu navegador no deja guardar dentro de la carpeta, así que al terminar se descargará «${OUTPUT_FOLDER}.zip». Para guardar directo en la carpeta usa Chrome o Edge (en Brave: activa brave://flags/#file-system-access-api).`;
@@ -452,14 +437,14 @@
     editBtn.disabled = true;
     progress.hidden = false;
     window.addEventListener('beforeunload', blockUnload);
-    const zip = writeToFolder || driveFolder ? null : new ZipBuilder();
+    const zip = writeToFolder || fromDrive ? null : new ZipBuilder();
     let zipPart = 1;
     let outDir = null;
     let ok = 0;
 
     try {
       if (writeToFolder) outDir = await dirHandle.getDirectoryHandle(OUTPUT_FOLDER, { create: true });
-      const driveOut = driveFolder ? await drive.ensureSubfolder(driveFolder.id, OUTPUT_FOLDER) : null;
+      const driveOut = fromDrive ? await drive.ensureOutputFolder(OUTPUT_FOLDER) : null;
       for (let n = 0; n < todo.length; n++) {
         const it = todo[n];
         it.status = 'working';
@@ -472,7 +457,7 @@
           const blob = await improve(it, format);
           const name = outputName(it, format);
           if (driveOut) {
-            await drive.saveFile(driveOut, name, blob);
+            await drive.saveFile(driveOut, name, blob, it.drive.id);
           } else if (outDir) {
             const fh = await outDir.getFileHandle(name, { create: true });
             const ws = await fh.createWritable();
@@ -495,7 +480,7 @@
       progressFill.style.width = '100%';
       if (zip && zip.count) downloadBlob(zip.finish(), zipPart > 1 ? `${OUTPUT_FOLDER} (parte ${zipPart}).zip` : `${OUTPUT_FOLDER}.zip`);
       const failed = todo.length - ok;
-      const where = driveOut ? `tu Google Drive («${folderName} / ${OUTPUT_FOLDER}»)`
+      const where = driveOut ? `tu Google Drive («${OUTPUT_FOLDER}»)`
         : outDir ? `«${folderName} / ${OUTPUT_FOLDER}»` : 'el ZIP descargado';
       if (driveOut && ok) {
         const a = document.createElement('a');
@@ -599,8 +584,9 @@
   }
 })();
 
-// Header "Elegir carpeta" button: same action as the main one.
+// Header button: same action as the main one (Google Drive, or a local folder without it).
 document.getElementById('headerPickFolder')?.addEventListener('click', () => {
   document.getElementById('carpeta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.getElementById('batchPickFolder')?.click();
+  const driveButton = document.getElementById('batchPickDrive');
+  (driveButton && !driveButton.hidden ? driveButton : document.getElementById('batchPickFolder'))?.click();
 });

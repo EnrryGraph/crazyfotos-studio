@@ -1,9 +1,8 @@
 // CrazyFotos Studio · Google Drive connection
-// Lets the "Mejora todas las fotos de una carpeta" section (batch.js) open a folder straight
-// from the user's Google Drive: Google's own picker (or a pasted folder link) chooses it, the
-// photos are read from Drive, improved in this browser, and the copies are uploaded to a
-// "Fotos mejoradas - CrazyFotos" subfolder of that same Drive folder. The originals are never
-// modified, and no CrazyFotos server is involved: photos go only between Drive and the browser.
+// Lets the main section (batch.js) improve photos straight from the user's Google Drive: they
+// mark their photos in Google's own picker, the photos are improved in this browser, and the
+// copies are uploaded to a "Fotos mejoradas - CrazyFotos" folder in their own My Drive. The
+// originals are never modified, and no CrazyFotos server is involved.
 // The access token lives in memory only and is never stored.
 
 (() => {
@@ -14,9 +13,10 @@
   const GOOGLE_API_KEY = 'AIzaSyAuwY691oRGKYyrmS_nkLc3tdjmID5RHeE';     // API key restricted to this site and the Picker API
   const GOOGLE_APP_ID = '727099575011';      // Cloud project number (digits only)
 
-  // Full Drive access is needed to list a folder the user points to (also by link) and to
-  // create the subfolder inside it. Google shows the user exactly this before they accept.
-  const SCOPE = 'https://www.googleapis.com/auth/drive';
+  // drive.file covers only the files the user picks and the ones this app creates. It is not a
+  // sensitive scope, so any Google account can sign in without the "unverified app" warning or
+  // the 100-user cap. Do not widen it: listing a whole folder would need a restricted scope.
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
   const FOLDER_MIME = 'application/vnd.google-apps.folder';
   const API = 'https://www.googleapis.com/drive/v3';
 
@@ -55,6 +55,7 @@
       tokenClient = tokenClient || window.google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope: SCOPE,
+        include_granted_scopes: false, // ignore the wider access granted to earlier versions
         callback: () => {}
       });
       tokenClient.callback = (resp) => {
@@ -74,43 +75,62 @@
   async function connect() {
     await loadGoogleLibraries();
     if (accessToken && Date.now() < tokenExpiresAt) return accessToken;
-    return requestToken(accessToken ? '' : 'consent');
+    return requestToken(accessToken ? '' : 'select_account');
   }
 
   async function driveFetch(url, options = {}) {
     if (!accessToken || Date.now() >= tokenExpiresAt) await requestToken('');
     const res = await fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${accessToken}` } });
-    if (res.status === 401) { accessToken = null; throw new Error('La sesión de Google caducó. Vuelve a elegir la carpeta.'); }
+    if (res.status === 401) { accessToken = null; throw new Error('La sesión de Google caducó. Vuelve a elegir las fotos.'); }
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.json())?.error?.message || ''; } catch (e) { /* not JSON */ }
-      if (res.status === 404) throw new Error('No se encontró la carpeta o no tienes acceso a ella con esta cuenta de Google.');
+      if (res.status === 404) throw new Error('No se encontró el archivo o no tienes acceso a él con esta cuenta de Google.');
       throw new Error(detail || `Google Drive respondió ${res.status}`);
     }
     return res;
   }
 
-  /* ── Choosing the folder ───────────────────────────────────────────────── */
-  function pickFolder() {
+  /* ── Choosing the photos ───────────────────────────────────────────────── */
+  // RAW files get different types depending on how they were uploaded; octet-stream covers the
+  // ones Drive does not recognise. batch.js ignores anything that is not a photo.
+  const PHOTO_MIMES = [
+    'image/jpeg', 'image/png', 'image/webp', 'image/tiff', 'application/octet-stream',
+    'image/x-sony-arw', 'image/x-sony-sr2', 'image/x-sony-srf', 'image/x-canon-cr2', 'image/x-canon-cr3', 'image/x-canon-crw',
+    'image/x-nikon-nef', 'image/x-nikon-nrw', 'image/x-adobe-dng', 'image/x-fuji-raf', 'image/x-olympus-orf',
+    'image/x-panasonic-rw2', 'image/x-panasonic-raw', 'image/x-pentax-pef', 'image/x-samsung-srw', 'image/x-dcraw'
+  ].join(',');
+
+  // Resolves to the picked photos, or null if the picker was closed.
+  function pickPhotos() {
     return new Promise((resolve) => {
       const P = window.google.picker;
-      const view = new P.DocsView(P.ViewId.FOLDERS)
-        .setSelectFolderEnabled(true)
-        .setIncludeFolders(true)
-        .setMimeTypes(FOLDER_MIME);
+      const view = () => new P.DocsView(P.ViewId.DOCS)
+        .setIncludeFolders(true)          // folders can be opened, not picked
+        .setSelectFolderEnabled(false)
+        .setMimeTypes(`${PHOTO_MIMES},${FOLDER_MIME}`)
+        .setMode(P.DocsViewMode.GRID);
       new P.PickerBuilder()
         .setAppId(GOOGLE_APP_ID)
         .setDeveloperKey(GOOGLE_API_KEY)
         .setOAuthToken(accessToken)
         .setLocale('es')
-        .setTitle('Elige la carpeta con tus fotos')
-        .addView(view)
-        .addView(new P.DocsView(P.ViewId.FOLDERS).setSelectFolderEnabled(true).setEnableDrives(true))
+        .setTitle('Marca tus fotos')
+        .enableFeature(P.Feature.MULTISELECT_ENABLED)
+        .enableFeature(P.Feature.SUPPORT_DRIVES)
+        .addView(view().setParent('root').setLabel('Mi unidad'))
+        .addView(view().setOwnedByMe(false).setLabel('Compartidas conmigo'))
+        .addView(view().setEnableDrives(true).setLabel('Unidades compartidas'))
         .setCallback((data) => {
           const action = data[P.Response.ACTION];
           if (action === P.Action.PICKED) {
-            const d = data[P.Response.DOCUMENTS][0];
-            resolve({ id: d[P.Document.ID], name: d[P.Document.NAME] });
+            resolve(data[P.Response.DOCUMENTS].map(d => ({
+              id: d[P.Document.ID],
+              name: d[P.Document.NAME],
+              mimeType: d[P.Document.MIME_TYPE],
+              size: Number(d.sizeBytes) || 0,
+              thumbnailLink: ''
+            })));
           } else if (action === P.Action.CANCEL) resolve(null);
         })
         .build()
@@ -118,33 +138,22 @@
     });
   }
 
-  // Accepts a folder link (drive.google.com/drive/folders/<id>…, ?id=<id>) or a bare id.
-  function folderIdFromLink(text) {
-    const s = String(text || '').trim();
-    const m = s.match(/\/folders\/([\w-]{10,})/) || s.match(/[?&]id=([\w-]{10,})/) || s.match(/^([\w-]{20,})$/);
-    return m ? m[1] : null;
-  }
-
-  async function getFolder(id) {
-    const f = await (await driveFetch(`${API}/files/${encodeURIComponent(id)}?fields=id,name,mimeType,trashed&supportsAllDrives=true`)).json();
-    if (f.mimeType !== FOLDER_MIME) throw new Error('Ese enlace no es de una carpeta de Drive.');
-    if (f.trashed) throw new Error('Esa carpeta está en la papelera de Drive.');
-    return { id: f.id, name: f.name };
-  }
-
-  // Every file directly inside the folder (subfolders are skipped).
-  async function listFolder(folderId) {
-    const files = [];
-    let pageToken = '';
-    do {
-      const q = `'${folderId}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`;
-      const url = `${API}/files?q=${encodeURIComponent(q)}&pageSize=1000&fields=nextPageToken,files(id,name,mimeType,size,thumbnailLink)` +
-        `&supportsAllDrives=true&includeItemsFromAllDrives=true${pageToken ? `&pageToken=${pageToken}` : ''}`;
-      const page = await (await driveFetch(url)).json();
-      files.push(...(page.files || []));
-      pageToken = page.nextPageToken || '';
-    } while (pageToken);
-    return files.map(f => ({ id: f.id, name: f.name, mimeType: f.mimeType, size: Number(f.size) || 0, thumbnailLink: f.thumbnailLink || '' }));
+  // Adds size and thumbnail to the picked photos. A photo whose details fail keeps what the
+  // picker said: its own download will report the problem.
+  async function withDetails(photos) {
+    const out = photos.slice();
+    let next = 0;
+    const worker = async () => {
+      while (next < out.length) {
+        const i = next++;
+        try {
+          const f = await (await driveFetch(`${API}/files/${encodeURIComponent(out[i].id)}?fields=size,thumbnailLink&supportsAllDrives=true`)).json();
+          out[i] = { ...out[i], size: Number(f.size) || out[i].size, thumbnailLink: f.thumbnailLink || '' };
+        } catch (e) { /* keep the picker's data */ }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, out.length) }, worker));
+    return out;
   }
 
   async function download(file) {
@@ -152,31 +161,28 @@
     return new File([blob], file.name, { type: file.mimeType || blob.type || '' });
   }
 
-  const outputFolders = new Map();
-  async function ensureSubfolder(parentId, name) {
-    const key = `${parentId}/${name}`;
-    if (outputFolders.has(key)) return outputFolders.get(key);
-    const q = `'${parentId}' in parents and name = '${name.replace(/'/g, "\\'")}' and mimeType = '${FOLDER_MIME}' and trashed = false`;
-    const found = await (await driveFetch(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`)).json();
-    let id = found.files?.[0]?.id;
-    if (!id) {
-      id = (await (await driveFetch(`${API}/files?fields=id&supportsAllDrives=true`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parentId] })
-      })).json()).id;
-    }
-    outputFolders.set(key, id);
-    return id;
+  const quote = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+  // The app's folder in the user's My Drive. With drive.file, searches only see what this app
+  // created, so this can never match another folder that happens to have the same name.
+  async function ensureOutputFolder(name) {
+    const q = `name = ${quote(name)} and mimeType = '${FOLDER_MIME}' and 'me' in owners and trashed = false`;
+    const found = await (await driveFetch(`${API}/files?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=files(id)`)).json();
+    if (found.files?.[0]) return found.files[0].id;
+    return (await (await driveFetch(`${API}/files?fields=id`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, mimeType: FOLDER_MIME })
+    })).json()).id;
   }
 
-  // Uploads a file, replacing the content of one with the same name in that folder
-  // (so running the same folder twice does not create duplicates).
-  async function saveFile(parentId, name, blob) {
-    const q = `'${parentId}' in parents and name = '${name.replace(/'/g, "\\'")}' and trashed = false`;
-    const existing = (await (await driveFetch(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`)).json()).files?.[0];
+  // Uploads an improved copy. Running the same photo again replaces its copy; the copy of a
+  // different photo with the same file name is left alone (cameras repeat names).
+  async function saveFile(parentId, name, blob, sourceId) {
+    const q = `${quote(parentId)} in parents and name = ${quote(name)} and appProperties has { key='source' and value=${quote(sourceId)} } and trashed = false`;
+    const existing = (await (await driveFetch(`${API}/files?q=${encodeURIComponent(q)}&fields=files(id)`)).json()).files?.[0];
     if (existing) {
-      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media&supportsAllDrives=true`, {
+      await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=media`, {
         method: 'PATCH',
         headers: { 'Content-Type': blob.type || 'application/octet-stream' },
         body: blob
@@ -184,9 +190,9 @@
       return existing.id;
     }
     const body = new FormData();
-    body.append('metadata', new Blob([JSON.stringify({ name, parents: [parentId] })], { type: 'application/json' }));
+    body.append('metadata', new Blob([JSON.stringify({ name, parents: [parentId], appProperties: { source: sourceId } })], { type: 'application/json' }));
     body.append('file', blob, name);
-    const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&supportsAllDrives=true', { method: 'POST', body });
+    const res = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', body });
     return (await res.json()).id;
   }
 
@@ -195,12 +201,10 @@
   window.CrazyDrive = Object.freeze({
     configured,
     connect,
-    pickFolder,
-    folderIdFromLink,
-    getFolder,
-    listFolder,
+    pickPhotos,
+    withDetails,
     download,
-    ensureSubfolder,
+    ensureOutputFolder,
     saveFile,
     folderUrl
   });
