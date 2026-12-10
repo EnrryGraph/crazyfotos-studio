@@ -1059,3 +1059,115 @@
     }
     .brand .brand-name { color: var(--text-primary); }
     .brand .brand-name span { color: var(--brand-red); }
+
+    /* ── Estilos de marca: Oppein / Alhaja Home ── */
+    .brand-styles {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: minmax(240px, 1fr) minmax(0, 1.6fr);
+      gap: 32px;
+      align-items: center;
+      padding: 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+    .brand-styles-intro h2 {
+      font-size: clamp(26px, 3vw, 36px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      margin: 14px 0 12px;
+    }
+    .brand-styles-intro p { color: var(--text-secondary); font-size: 15px; max-width: 42ch; }
+    .brand-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .brand-card {
+      position: relative;
+      display: block;
+      aspect-ratio: 3 / 4;
+      max-height: 440px;
+      width: 100%;
+      padding: 0;
+      border: 2px solid transparent;
+      border-radius: 22px;
+      overflow: hidden;
+      cursor: pointer;
+      background: var(--surface-elevated);
+      color: #fff;
+      text-align: left;
+      font: inherit;
+      transition: transform 0.25s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+    }
+    .brand-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+    .brand-card:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 3px; }
+    .brand-card[aria-pressed="true"] { border-color: var(--brand-red); box-shadow: 0 0 0 4px var(--brand-red-soft); }
+    .brand-card-media, .brand-card-media img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .brand-card-media img { object-fit: cover; transition: opacity 1.2s ease, transform 0.6s ease; }
+    .brand-card:hover .brand-card-media img { transform: scale(1.04); }
+    .brand-card-media .brand-card-alt { opacity: 0; animation: brand-card-swap 10s ease-in-out infinite; }
+    .brand-card[data-brand-style="alhaja"] .brand-card-alt { animation-delay: 5s; }
+    @keyframes brand-card-swap { 0%, 40% { opacity: 0; } 50%, 90% { opacity: 1; } 100% { opacity: 0; } }
+    .brand-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.78) 100%);
+      pointer-events: none;
+    }
+    .brand-card-tag {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 1;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(10, 10, 11, 0.55);
+      backdrop-filter: blur(6px);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .brand-card-info {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 16px;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand-card-name {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-card-name svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; flex-shrink: 0; }
+    .brand-card-sub { padding-left: 24px; font-size: 13px; color: rgba(255, 255, 255, 0.82); }
+    .brand-card[aria-pressed="true"] .brand-card-sub::before { content: "✓ Aplicado · "; color: #fff; font-weight: 600; }
+    @media (max-width: 960px) {
+      .brand-styles { grid-template-columns: 1fr; padding: 22px; gap: 20px; }
+    }
+    @media (max-width: 480px) {
+      .brand-cards { gap: 10px; }
+      .brand-card { border-radius: 16px; }
+      .brand-card-name { font-size: 16px; }
+      .brand-card-tag { font-size: 10px; top: 10px; left: 10px; }
+      .brand-card-sub { padding-left: 0; }
+      .brand-card-info { left: 12px; right: 12px; bottom: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .brand-card, .brand-card-media img { transition: none; }
+      .brand-card-media .brand-card-alt { animation: none; }
+    }

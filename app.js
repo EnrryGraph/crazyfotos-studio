@@ -300,7 +300,7 @@ const fileInput = document.getElementById('fileInput');
       return null;
     }
 
-    function loadSamplePhoto(url, label, isRawSample = false) {
+    function loadSamplePhoto(url, label, isRawSample = false, onLoaded = null) {
       currentFileName = label.replace(/\.[^/.]+$/, "");
       document.getElementById('fileNameBadge').textContent = label;
       const ext = getExtension(label).toUpperCase();
@@ -313,6 +313,7 @@ const fileInput = document.getElementById('fileInput');
           bannerText: isRawSample ? `Muestra ${ext} cargada en estudio` : ''
         });
         document.getElementById('estudio').scrollIntoView({ behavior: 'smooth' });
+        if (onLoaded) onLoaded();
       };
       img.onerror = () => notify('La muestra no pudo cargarse. Comprueba tu conexión.', 'error');
       img.src = url;
@@ -811,15 +812,23 @@ const fileInput = document.getElementById('fileInput');
       const brightnessVal = 100 + a.exposure;
       const contrastVal = 100 + a.contrast + Math.round(a.sharpen * 0.14);
       const sepiaVal = a.warmth > 0 ? a.warmth * 0.45 : 0;
-      const hueVal = a.warmth < 0 ? a.warmth * 0.4 : 0;
       const blurPx = a.denoise > 0 ? (a.denoise / 100) * 1.15 * pixelScale : 0;
 
       ctx.clearRect(0, 0, w, h);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.filter = `brightness(${brightnessVal}%) contrast(${contrastVal}%) saturate(${100 + a.saturation}%) sepia(${sepiaVal}%) hue-rotate(${hueVal}deg) blur(${blurPx.toFixed(2)}px)`;
+      ctx.filter = `brightness(${brightnessVal}%) contrast(${contrastVal}%) saturate(${100 + a.saturation}%) sepia(${sepiaVal}%) blur(${blurPx.toFixed(2)}px)`;
       ctx.drawImage(source, 0, 0, w, h);
       ctx.filter = 'none';
+
+      // Negative warmth = cooler white balance: a soft blue tone over the photo.
+      if (a.warmth < 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'soft-light';
+        ctx.fillStyle = `rgba(70, 140, 255, ${Math.min(0.6, -a.warmth / 70).toFixed(3)})`;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
 
       if (a.highlights || a.shadows) {
         const pixels = ctx.getImageData(0, 0, w, h);
@@ -964,6 +973,7 @@ const fileInput = document.getElementById('fileInput');
     };
 
     function markPreset(btn) {
+      markBrandStyle(null);
       document.querySelectorAll('.preset-btn').forEach(b => {
         const on = b === btn;
         b.classList.toggle('active', on);
@@ -996,6 +1006,48 @@ const fileInput = document.getElementById('fileInput');
       }
       renderImage();
     }
+
+    /* Estilos de marca (sección debajo del editor) */
+    const BRAND_STYLES = {
+      oppein: {
+        label: 'Oppein',
+        sample: '/brands/oppein-cocina.jpg',
+        sampleName: 'oppein_cocina.jpg',
+        // Cálido, de hogar y moderno: tonos ámbar, sombras abiertas, color rico.
+        sliders: { exposure: 5, contrast: 8, highlights: -14, shadows: 16, saturation: 14, warmth: 32, denoise: 5, sharpen: 15 }
+      },
+      alhaja: {
+        label: 'Alhaja Home',
+        sample: '/brands/alhaja-muestras.jpg',
+        sampleName: 'alhaja_muestras.jpg',
+        // Frío, luminoso y moderno: más luz, blancos limpios, color contenido.
+        sliders: { exposure: 12, contrast: 16, highlights: -20, shadows: 20, saturation: -8, warmth: -20, denoise: 5, sharpen: 22 }
+      }
+    };
+
+    function markBrandStyle(btn) {
+      document.querySelectorAll('.brand-card').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    }
+
+    function applyBrandStyle(key, btn) {
+      const style = BRAND_STYLES[key];
+      if (!style) return;
+      const apply = () => {
+        markPreset(null);
+        setAllSliders(style.sliders);
+        editedCanvas.style.filter = 'none';
+        markBrandStyle(btn);
+        renderImage();
+        document.getElementById('estudio').scrollIntoView({ behavior: 'smooth' });
+        notify(`Estilo ${style.label} aplicado. Puedes afinarlo con los controles.`, 'success');
+      };
+      if (sourceImage) apply();
+      else loadSamplePhoto(style.sample, style.sampleName, false, apply);
+    }
+
+    document.querySelectorAll('.brand-card').forEach(btn => {
+      btn.addEventListener('click', () => applyBrandStyle(btn.dataset.brandStyle, btn));
+    });
 
     let exporting = false;
     async function exportPhoto() {
