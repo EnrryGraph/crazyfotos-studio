@@ -18,6 +18,9 @@ const STYLES = {
   alhaja: { label: 'AlhajaHome', sliders: { exposure: 12, contrast: 16, highlights: -20, shadows: 20, saturation: -8, warmth: -20, denoise: 5, sharpen: 22 } }
 };
 const PHOTO_EXT = /\.(jpe?g|png|webp|tiff?|heic|heif|avif)$/i;
+const RAW_EXT = /\.(arw|srf|sr2|cr2|cr3|nef|nrw|dng|raf|orf|rw2|pef|srw|3fr|raw)$/i;
+const isPhoto = (name) => PHOTO_EXT.test(name) || RAW_EXT.test(name);
+const extOf = (name) => (path.extname(name).slice(1) || 'sin extensión').toUpperCase();
 const MAX_PIXELS = 48_000_000;
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -121,17 +124,56 @@ function applyStyle(rgb, w, h, a) {
   return rgb;
 }
 
+// RAW files: use the largest JPEG preview the camera embedded in the file (same idea as
+// raw-worker.js in the web app). Returns { buffer, note }.
+function largestEmbeddedJpeg(bytes) {
+  let best = null;
+  const len = bytes.length;
+  let i = 0;
+  while (i < len - 4) {
+    if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8 && bytes[i + 2] === 0xFF && [0xE0, 0xE1, 0xE2, 0xDB, 0xC0, 0xC4, 0xFE].includes(bytes[i + 3])) {
+      const start = i;
+      let j = i + 4, end = -1;
+      while (j < len - 1) {
+        if (bytes[j] !== 0xFF) { j++; continue; }
+        const m = bytes[j + 1];
+        if (m === 0x00 || (m >= 0xD0 && m <= 0xD7)) { j += 2; continue; }
+        if (m === 0xD9) { end = j + 2; break; }
+        if (m === 0xDA) { j += 2; while (j < len - 1) { if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) { end = j + 2; break; } j++; } break; }
+        if (j + 3 < len) { const seg = (bytes[j + 2] << 8) | bytes[j + 3]; if (seg >= 2 && j + 2 + seg <= len) { j += 2 + seg; continue; } }
+        j++;
+      }
+      if (end > start && end - start > 15000) {
+        if (!best || end - start > best[1] - best[0]) best = [start, end];
+        i = end;
+        continue;
+      }
+    }
+    i++;
+  }
+  return best ? bytes.subarray(best[0], best[1]) : null;
+}
+
 async function improveFile(input, outDir, styleKey, format) {
   const style = STYLES[styleKey];
-  const img = sharp(input, { failOn: 'none', limitInputPixels: MAX_PIXELS }).rotate(); // honour EXIF orientation
+  if (fs.statSync(input).size === 0) throw new Error('archivo vacío (quizá aún se está descargando de Drive)');
+  const isRaw = RAW_EXT.test(input);
+  let source = input;
+  if (isRaw) {
+    source = largestEmbeddedJpeg(fs.readFileSync(input));
+    if (!source) throw new Error('el RAW no trae una vista previa JPEG que se pueda usar');
+    source = Buffer.from(source);
+  }
+  const img = sharp(source, { failOn: 'none', limitInputPixels: MAX_PIXELS }).rotate(); // honour EXIF orientation
   const { data, info } = await img.removeAlpha().toColorspace('srgb').raw().toBuffer({ resolveWithObject: true });
   const rgb = applyStyle(new Uint8Array(data.buffer, data.byteOffset, data.length), info.width, info.height, style.sliders);
   const base = path.basename(input).replace(/\.[^.]+$/, '');
-  const out = path.join(outDir, `${base}_${style.label}.${format}`);
+  // RAW copies get _RAW so they never overwrite the copy of a JPG with the same name.
+  const out = path.join(outDir, `${base}${isRaw ? '_RAW' : ''}_${style.label}.${format}`);
   let pipe = sharp(Buffer.from(rgb.buffer, rgb.byteOffset, rgb.length), { raw: { width: info.width, height: info.height, channels: 3 } }).withIccProfile('srgb');
   pipe = format === 'png' ? pipe.png({ compressionLevel: 8 }) : pipe.jpeg({ quality: 92, chromaSubsampling: '4:4:4' });
   await pipe.toFile(out);
-  return { out, width: info.width, height: info.height };
+  return { out, width: info.width, height: info.height, raw: isRaw };
 }
 
 function parseArgs(argv) {
@@ -140,23 +182,37 @@ function parseArgs(argv) {
   return args;
 }
 
+// Lists only the photos in a folder (top level) and counts what is ignored (videos, audio, …).
+function listFolder(dir) {
+  const photos = {}, raw = {}, ignored = {};
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!ent.isFile()) continue;
+    const ext = extOf(ent.name);
+    const bucket = PHOTO_EXT.test(ent.name) ? photos : RAW_EXT.test(ent.name) ? raw : ignored;
+    bucket[ext] = (bucket[ext] || 0) + 1;
+  }
+  const total = o => Object.values(o).reduce((a, b) => a + b, 0);
+  console.log(JSON.stringify({ carpeta: dir, fotos: photos, raw, ignorados: ignored, totalFotos: total(photos) + total(raw), totalIgnorados: total(ignored) }));
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.list && args.in) return listFolder(args.in);
   const styleKey = String(args.style || '').toLowerCase().replace(/[^a-z]/g, '').replace(/home$/, '');
   if (!STYLES[styleKey] || !args.in || !args.out) {
-    console.error('Uso: node improve.js --style oppein|alhaja --in <archivo|carpeta> --out <carpeta> [--format jpg|png]');
+    console.error('Uso: node improve.js --style oppein|alhaja --in <archivo|carpeta> --out <carpeta> [--format jpg|png]\n     node improve.js --list --in <carpeta>');
     process.exit(2);
   }
   const format = args.format === 'png' ? 'png' : 'jpg';
   fs.mkdirSync(args.out, { recursive: true });
   const inputs = fs.statSync(args.in).isDirectory()
-    ? fs.readdirSync(args.in).filter(f => PHOTO_EXT.test(f)).map(f => path.join(args.in, f))
+    ? fs.readdirSync(args.in).filter(isPhoto).map(f => path.join(args.in, f))
     : [args.in];
   let failed = 0;
   for (const input of inputs) {
     try {
       const r = await improveFile(input, args.out, styleKey, format);
-      console.log(JSON.stringify({ in: input, out: r.out, size: `${r.width}x${r.height}`, ok: true }));
+      console.log(JSON.stringify({ in: input, out: r.out, size: `${r.width}x${r.height}`, ok: true, ...(r.raw ? { note: 'RAW: se usó la vista previa integrada' } : {}) }));
     } catch (err) {
       failed++;
       console.log(JSON.stringify({ in: input, ok: false, error: err.message }));
