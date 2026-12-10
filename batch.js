@@ -1,0 +1,500 @@
+// CrazyFotos Studio · Carpeta completa
+// Pick a folder (for example the Google Drive folder on the PC), see its photos as they are,
+// choose the Oppein or Alhaja Home style with a live preview, and save the improved copies to a
+// "Fotos mejoradas - CrazyFotos" subfolder of that same folder. Everything runs in this browser:
+// no photo is uploaded anywhere. Only photos are read (JPG, PNG, WebP and RAW); videos, audio and
+// other files are listed as ignored and never opened.
+//
+// Browsers with the File System Access API (Chrome, Edge) write straight into the folder.
+// Others (Brave by default, Firefox, Safari) read the folder and download the results as a ZIP.
+// Depends on app.js globals: renderAdjusted, canvasToFileBlob, BRAND_STYLES, NEUTRAL, MAX_PIXELS,
+// rawExtensions, findEmbeddedJpegRanges, tryDecodeUncompressedRgbTiff, handleUploadedFile, notify.
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const panel = $('batchPanel');
+  if (!panel) return;
+
+  const OUTPUT_FOLDER = 'Fotos mejoradas - CrazyFotos';
+  const STANDARD_EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);
+  const PREVIEW_EDGE = 1000;
+  const THUMB_EDGE = 280;
+  const ZIP_PART_BYTES = 800 * 1024 * 1024;
+  const canWriteFolder = () => typeof window.showDirectoryPicker === 'function';
+
+  const pickBtn = $('batchPickFolder');
+  const folderInput = $('batchFolderInput');
+  const summary = $('batchSummary');
+  const body = $('batchBody');
+  const grid = $('batchGrid');
+  const countLabel = $('batchCount');
+  const toggleAllBtn = $('batchToggleAll');
+  const previewCanvas = $('batchPreview');
+  const previewTag = $('batchPreviewTag');
+  const previewName = $('batchPreviewName');
+  const holdBtn = $('batchHoldOriginal');
+  const runBtn = $('batchRun');
+  const editBtn = $('batchEditOne');
+  const formatSelect = $('batchFormat');
+  const progress = $('batchProgress');
+  const progressFill = $('batchProgressFill');
+  const progressText = $('batchProgressText');
+  const destLabel = $('batchDest');
+
+  let dirHandle = null;   // set when the browser can write into the folder
+  let folderName = '';
+  let items = [];         // { file, name, ext, isRaw, include, status, error, li, srcBlob, srcCanvas, fullW, fullH }
+  let selected = null;
+  let previewBase = null; // the selected photo, scaled to PREVIEW_EDGE, unstyled
+  let busy = false;
+  let thumbQueue = [];
+  let thumbRunning = 0;
+  let thumbGeneration = 0;
+
+  const extOf = (name) => (name.includes('.') ? name.split('.').pop().toLowerCase() : '');
+  const isPhotoExt = (ext) => STANDARD_EXT.has(ext) || rawExtensions.has(ext);
+  const styleKey = () => document.querySelector('input[name="batchStyle"]:checked')?.value || 'oppein';
+  const styleSliders = () => Object.assign({}, NEUTRAL, BRAND_STYLES[styleKey()].sliders);
+  const styleLabel = () => (styleKey() === 'alhaja' ? 'AlhajaHome' : 'Oppein');
+  const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
+
+  /* ── Picking the folder ──────────────────────────────────────────────── */
+  pickBtn.addEventListener('click', async () => {
+    if (busy) return;
+    if (!canWriteFolder()) { folderInput.click(); return; }
+    try {
+      const handle = await window.showDirectoryPicker({ id: 'crazyfotos-batch', mode: 'readwrite' });
+      const files = [];
+      for await (const entry of handle.values()) {
+        if (entry.kind === 'file') files.push(await entry.getFile());
+      }
+      dirHandle = handle;
+      loadFolder(handle.name, files);
+    } catch (err) {
+      if (err?.name !== 'AbortError') summary.textContent = `No se pudo abrir la carpeta: ${err.message}`;
+    }
+  });
+
+  folderInput.addEventListener('change', () => {
+    const all = [...folderInput.files];
+    folderInput.value = '';
+    if (!all.length) return;
+    // Only the photos directly inside the chosen folder, not in its subfolders.
+    const top = all.filter(f => (f.webkitRelativePath || f.name).split('/').length <= 2);
+    dirHandle = null;
+    loadFolder((all[0].webkitRelativePath || '').split('/')[0] || 'carpeta', top);
+  });
+
+  function loadFolder(name, files) {
+    thumbGeneration++;
+    thumbQueue = [];
+    for (const it of items) if (it.thumbUrl) URL.revokeObjectURL(it.thumbUrl);
+    folderName = name;
+    const photos = [];
+    const ignored = {};
+    for (const file of files) {
+      if (file.name.startsWith('.') || file.name.toLowerCase() === 'desktop.ini') continue;
+      const ext = extOf(file.name);
+      if (isPhotoExt(ext)) photos.push({ file, name: file.name, ext, isRaw: rawExtensions.has(ext), include: true, status: 'pending' });
+      else { const k = (ext || 'sin extensión').toUpperCase(); ignored[k] = (ignored[k] || 0) + 1; }
+    }
+    items = photos.sort(byName);
+
+    const types = {};
+    for (const it of items) { const k = it.ext === 'jpeg' ? 'JPG' : it.ext.toUpperCase(); types[k] = (types[k] || 0) + 1; }
+    const typeText = Object.entries(types).map(([k, n]) => `${n} ${k}`).join(', ');
+    const ignoredTotal = Object.values(ignored).reduce((a, b) => a + b, 0);
+    summary.textContent = items.length
+      ? `«${name}»: ${items.length} foto${items.length === 1 ? '' : 's'} (${typeText})` +
+        (ignoredTotal ? ` · ${ignoredTotal} archivo${ignoredTotal === 1 ? '' : 's'} ignorado${ignoredTotal === 1 ? '' : 's'} (${Object.keys(ignored).join(', ')})` : '')
+      : `«${name}» no tiene fotos JPG, PNG, WebP ni RAW.` + (ignoredTotal ? ` Se ignoraron ${ignoredTotal} archivos (${Object.keys(ignored).join(', ')}).` : '');
+
+    body.hidden = items.length === 0;
+    destLabel.textContent = dirHandle
+      ? `Se guardarán en «${name} / ${OUTPUT_FOLDER}». Si ya existe una copia con el mismo nombre, se reemplaza.`
+      : `Tu navegador no deja guardar dentro de la carpeta, así que al terminar se descargará «${OUTPUT_FOLDER}.zip». Para guardar directo en la carpeta usa Chrome o Edge (en Brave: activa brave://flags/#file-system-access-api).`;
+    progress.hidden = true;
+    renderGrid();
+    if (items.length) select(items[0]);
+    for (const it of items) queueThumb(it);
+  }
+
+  /* ── Grid ─────────────────────────────────────────────────────────────── */
+  function renderGrid() {
+    grid.replaceChildren();
+    for (const it of items) {
+      const li = document.createElement('li');
+      li.className = 'batch-item';
+      const thumb = document.createElement('button');
+      thumb.type = 'button';
+      thumb.className = 'batch-thumb';
+      thumb.setAttribute('aria-label', `Ver ${it.name} con el estilo`);
+      thumb.innerHTML = '<span class="batch-thumb-ph">Cargando…</span>';
+      thumb.addEventListener('click', () => select(it));
+      const badge = document.createElement('span');
+      badge.className = `batch-badge${it.isRaw ? ' is-raw' : ''}`;
+      badge.textContent = it.ext === 'jpeg' ? 'JPG' : it.ext.toUpperCase();
+      const state = document.createElement('span');
+      state.className = 'batch-state';
+      state.hidden = true;
+      const meta = document.createElement('label');
+      meta.className = 'batch-item-meta';
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.checked = it.include;
+      check.addEventListener('change', () => { it.include = check.checked; refreshItem(it); updateCount(); });
+      const nm = document.createElement('span');
+      nm.className = 'batch-item-name';
+      nm.textContent = it.name;
+      nm.title = it.name;
+      meta.append(check, nm);
+      li.append(thumb, badge, state, meta);
+      it.li = li;
+      it.thumbEl = thumb;
+      it.stateEl = state;
+      it.checkEl = check;
+      grid.append(li);
+      refreshItem(it);
+    }
+    updateCount();
+  }
+
+  const STATE_TEXT = { working: 'Mejorando…', done: 'Guardada ✓', error: 'Error' };
+  function refreshItem(it) {
+    if (!it.li) return;
+    it.li.classList.toggle('is-selected', it === selected);
+    it.li.classList.toggle('is-off', !it.include);
+    it.checkEl.checked = it.include;
+    it.stateEl.hidden = !STATE_TEXT[it.status];
+    it.stateEl.className = `batch-state is-${it.status}`;
+    it.stateEl.textContent = STATE_TEXT[it.status] || '';
+    it.stateEl.title = it.error || '';
+  }
+
+  function updateCount() {
+    const n = items.filter(i => i.include).length;
+    countLabel.textContent = `${n} de ${items.length} fotos seleccionadas`;
+    runBtn.textContent = n ? `Mejorar ${n} foto${n === 1 ? '' : 's'} con ${styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein'}` : 'Elige al menos una foto';
+    runBtn.disabled = busy || n === 0;
+    toggleAllBtn.textContent = n === items.length ? 'Quitar todas' : 'Elegir todas';
+  }
+
+  toggleAllBtn.addEventListener('click', () => {
+    const all = items.every(i => i.include);
+    for (const it of items) { it.include = !all; refreshItem(it); }
+    updateCount();
+  });
+
+  /* ── Decoding (JPG/PNG/WebP directly; RAW via its embedded JPEG preview) ── */
+  async function rawSource(it) {
+    if (it.srcBlob || it.srcCanvas) return;
+    const buffer = await it.file.arrayBuffer();
+    const ranges = (await findEmbeddedJpegRanges(buffer)).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+    for (const [start, end] of ranges) {
+      const blob = new Blob([new Uint8Array(buffer, start, end - start)], { type: 'image/jpeg' });
+      try {
+        const bmp = await createImageBitmap(blob);
+        const ok = bmp.width >= 320 && bmp.height >= 240;
+        bmp.close();
+        if (ok) { it.srcBlob = blob; return; }
+      } catch (e) { /* try the next candidate */ }
+    }
+    const tiff = tryDecodeUncompressedRgbTiff(buffer);
+    if (tiff) { it.srcCanvas = tiff; return; }
+    throw new Error('no trae una vista previa compatible');
+  }
+
+  // Returns a drawable (ImageBitmap or canvas) with EXIF orientation applied.
+  async function decode(it) {
+    if (it.isRaw) {
+      await rawSource(it);
+      if (it.srcCanvas) return it.srcCanvas;
+      return createImageBitmap(it.srcBlob, { imageOrientation: 'from-image' });
+    }
+    return createImageBitmap(it.file, { imageOrientation: 'from-image' });
+  }
+
+  const release = (d) => { if (d && typeof d.close === 'function') d.close(); };
+
+  function scaledCanvas(src, maxEdge) {
+    const s = Math.min(1, maxEdge / Math.max(src.width, src.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(src.width * s));
+    c.height = Math.max(1, Math.round(src.height * s));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  /* ── Thumbnails (two at a time, so big folders stay responsive) ────────── */
+  function queueThumb(it) { thumbQueue.push(it); pumpThumbs(); }
+  function pumpThumbs() {
+    const gen = thumbGeneration;
+    while (thumbRunning < 2 && thumbQueue.length) {
+      const it = thumbQueue.shift();
+      thumbRunning++;
+      makeThumb(it, gen).finally(() => { thumbRunning--; pumpThumbs(); });
+    }
+  }
+  async function makeThumb(it, gen) {
+    try {
+      const src = await decode(it);
+      it.fullW = src.width;
+      it.fullH = src.height;
+      const c = scaledCanvas(src, THUMB_EDGE);
+      release(src);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.8));
+      if (gen !== thumbGeneration) return;
+      it.thumbUrl = URL.createObjectURL(blob);
+      const img = new Image();
+      img.alt = '';
+      img.src = it.thumbUrl;
+      it.thumbEl.replaceChildren(img);
+      it.thumbEl.title = `${it.name} · ${it.fullW}×${it.fullH} px${it.isRaw ? ' (vista previa del RAW)' : ''}`;
+    } catch (err) {
+      if (gen !== thumbGeneration) return;
+      it.thumbEl.innerHTML = '<span class="batch-thumb-ph">Sin vista previa</span>';
+      it.include = false;
+      it.status = 'error';
+      it.error = err.message || 'formato no compatible con este navegador';
+      refreshItem(it);
+      updateCount();
+    }
+  }
+
+  /* ── Live preview of the chosen style ───────────────────────────────── */
+  let previewToken = 0;
+  async function select(it) {
+    const prev = selected;
+    selected = it;
+    if (prev) refreshItem(prev);
+    refreshItem(it);
+    previewName.textContent = it.name;
+    const token = ++previewToken;
+    try {
+      const src = await decode(it);
+      if (token !== previewToken) { release(src); return; }
+      it.fullW = src.width;
+      it.fullH = src.height;
+      previewBase = scaledCanvas(src, PREVIEW_EDGE);
+      release(src);
+      drawPreview(false);
+    } catch (err) {
+      if (token !== previewToken) return;
+      previewBase = null;
+      previewCanvas.width = 1;
+      previewCanvas.height = 1;
+      previewName.textContent = `${it.name}: ${err.message || 'no se pudo abrir'}`;
+    }
+  }
+
+  function drawPreview(original) {
+    if (!previewBase) return;
+    const w = previewBase.width;
+    const h = previewBase.height;
+    previewCanvas.width = w;
+    previewCanvas.height = h;
+    const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
+    if (original) ctx.drawImage(previewBase, 0, 0);
+    else renderAdjusted(ctx, previewBase, w, h, styleSliders(), w / (selected?.fullW || w), true);
+    previewTag.textContent = original ? 'Original' : (styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein');
+  }
+
+  for (const radio of document.querySelectorAll('input[name="batchStyle"]')) {
+    radio.addEventListener('change', () => { drawPreview(false); updateCount(); });
+  }
+  const showOriginal = () => drawPreview(true);
+  const showStyled = () => drawPreview(false);
+  holdBtn.addEventListener('pointerdown', showOriginal);
+  holdBtn.addEventListener('pointerup', showStyled);
+  holdBtn.addEventListener('pointerleave', showStyled);
+  holdBtn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); showOriginal(); } });
+  holdBtn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') showStyled(); });
+
+  editBtn.addEventListener('click', async () => {
+    if (!selected || busy) return;
+    await handleUploadedFile(selected.file);
+    document.getElementById('estudio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  /* ── Improve and save ───────────────────────────────────────────────── */
+  function outputName(it, format) {
+    const base = it.name.replace(/\.[^.]+$/, '');
+    return `${base}${it.isRaw ? '_RAW' : ''}_${styleLabel()}.${format === 'image/png' ? 'png' : 'jpg'}`;
+  }
+
+  async function improve(it, format) {
+    const src = await decode(it);
+    const w = src.width;
+    const h = src.height;
+    if (w * h > MAX_PIXELS) { release(src); throw new Error('supera 48 megapíxeles'); }
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    renderAdjusted(out.getContext('2d', { willReadFrequently: true }), src, w, h, styleSliders(), 1, true);
+    release(src);
+    const blob = await canvasToFileBlob(out, format, 1, false);
+    out.width = out.height = 0;
+    return blob;
+  }
+
+  async function ensureWritable() {
+    if (!dirHandle) return false;
+    const opts = { mode: 'readwrite' };
+    if ((await dirHandle.queryPermission(opts)) === 'granted') return true;
+    return (await dirHandle.requestPermission(opts)) === 'granted';
+  }
+
+  const blockUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
+
+  runBtn.addEventListener('click', async () => {
+    const todo = items.filter(i => i.include);
+    if (busy || !todo.length) return;
+    const format = formatSelect.value;
+    const writeToFolder = dirHandle && await ensureWritable().catch(() => false);
+    if (dirHandle && !writeToFolder) {
+      notify('Sin permiso para guardar en la carpeta. Vuelve a elegirla y acepta «Guardar cambios».', 'error');
+      return;
+    }
+
+    busy = true;
+    runBtn.disabled = true;
+    pickBtn.disabled = true;
+    editBtn.disabled = true;
+    progress.hidden = false;
+    window.addEventListener('beforeunload', blockUnload);
+    const zip = writeToFolder ? null : new ZipBuilder();
+    let zipPart = 1;
+    let outDir = null;
+    let ok = 0;
+
+    try {
+      if (writeToFolder) outDir = await dirHandle.getDirectoryHandle(OUTPUT_FOLDER, { create: true });
+      for (let n = 0; n < todo.length; n++) {
+        const it = todo[n];
+        it.status = 'working';
+        it.error = null;
+        refreshItem(it);
+        progressText.textContent = `Mejorando ${n + 1} de ${todo.length}: ${it.name}`;
+        progressFill.style.width = `${(n / todo.length) * 100}%`;
+        await new Promise(r => setTimeout(r, 0)); // let the progress paint
+        try {
+          const blob = await improve(it, format);
+          const name = outputName(it, format);
+          if (outDir) {
+            const fh = await outDir.getFileHandle(name, { create: true });
+            const ws = await fh.createWritable();
+            await ws.write(blob);
+            await ws.close();
+          } else {
+            await zip.add(name, blob);
+            if (zip.size > ZIP_PART_BYTES && n < todo.length - 1) {
+              downloadBlob(zip.finish(), `${OUTPUT_FOLDER} (parte ${zipPart++}).zip`);
+            }
+          }
+          it.status = 'done';
+          ok++;
+        } catch (err) {
+          it.status = 'error';
+          it.error = err.message || 'no se pudo mejorar';
+        }
+        refreshItem(it);
+      }
+      progressFill.style.width = '100%';
+      if (zip && zip.count) downloadBlob(zip.finish(), zipPart > 1 ? `${OUTPUT_FOLDER} (parte ${zipPart}).zip` : `${OUTPUT_FOLDER}.zip`);
+      const failed = todo.length - ok;
+      const where = outDir ? `«${folderName} / ${OUTPUT_FOLDER}»` : 'el ZIP descargado';
+      progressText.textContent = failed
+        ? `${ok} de ${todo.length} fotos guardadas en ${where}. Las marcadas con «Error» no se pudieron mejorar (pasa el ratón por encima para ver el motivo).`
+        : `Listo: ${ok} foto${ok === 1 ? '' : 's'} guardada${ok === 1 ? '' : 's'} en ${where}.`;
+      notify(failed ? `${failed} foto(s) no se pudieron mejorar.` : `Fotos guardadas en ${where}.`, failed ? 'error' : 'success');
+    } catch (err) {
+      progressText.textContent = `No se pudo guardar: ${err.message}`;
+      notify('No se pudieron guardar las fotos.', 'error');
+    } finally {
+      busy = false;
+      pickBtn.disabled = false;
+      editBtn.disabled = false;
+      window.removeEventListener('beforeunload', blockUnload);
+      updateCount();
+    }
+  });
+
+  function downloadBlob(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  }
+
+  /* ── Minimal ZIP writer (stored, no compression: photos are already compressed) ── */
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  class ZipBuilder {
+    constructor() { this.reset(); }
+    reset() { this.parts = []; this.central = []; this.offset = 0; this.count = 0; }
+    get size() { return this.offset; }
+    async add(name, blob) {
+      const data = new Uint8Array(await blob.arrayBuffer());
+      const nameBytes = new TextEncoder().encode(name);
+      const crc = crc32(data);
+      const d = new Date();
+      const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+      const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(6, 0x0800, true); // UTF-8 names
+      local.setUint16(8, 0, true);      // stored
+      local.setUint16(10, time, true);
+      local.setUint16(12, date, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, data.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, nameBytes.length, true);
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true);
+      cen.setUint16(4, 20, true);
+      cen.setUint16(6, 20, true);
+      cen.setUint16(8, 0x0800, true);
+      cen.setUint16(12, time, true);
+      cen.setUint16(14, date, true);
+      cen.setUint32(16, crc, true);
+      cen.setUint32(20, data.length, true);
+      cen.setUint32(24, data.length, true);
+      cen.setUint16(28, nameBytes.length, true);
+      cen.setUint32(42, this.offset, true);
+      this.parts.push(local, nameBytes, data);
+      this.central.push(cen, nameBytes);
+      this.offset += 30 + nameBytes.length + data.length;
+      this.count++;
+    }
+    finish() {
+      const centralSize = this.central.reduce((s, p) => s + p.byteLength, 0);
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true);
+      end.setUint16(8, this.count, true);
+      end.setUint16(10, this.count, true);
+      end.setUint32(12, centralSize, true);
+      end.setUint32(16, this.offset, true);
+      const blob = new Blob([...this.parts, ...this.central, end], { type: 'application/zip' });
+      this.reset();
+      return blob;
+    }
+  }
+})();
