@@ -14,7 +14,7 @@ Las fotos de cámara pesan 10–20 MB y el conector de Google Drive de Claude so
 hasta 10 MB (y pasaría la foto por el contexto). Por eso se trabaja sobre **Google Drive para
 escritorio**, que muestra el Drive como una unidad de Windows (normalmente `G:\`):
 
-- `G:\Mi unidad\...` (o `G:\My Drive\...`) para las carpetas propias.
+- `G:\Mi unidad\...` para las carpetas propias (en esta PC: unidad G:, cuenta de CrazyMinds; instalado el 2026-12-10).
 - `G:\Unidades compartidas\...` para unidades compartidas.
 - Las carpetas «Compartidas conmigo» solo aparecen si el usuario les añade un acceso
   directo a «Mi unidad» desde drive.google.com (clic derecho → Organizar → Añadir acceso directo).
