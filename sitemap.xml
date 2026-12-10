@@ -4,4 +4,7 @@
     <loc>https://crazyfotos-studio.vercel.app/</loc>
     <changefreq>monthly</changefreq>
   </url>
+  <url>
+    <loc>https://crazyfotos-studio.vercel.app/privacidad.html</loc>
+  </url>
 </urlset>
