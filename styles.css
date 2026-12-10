@@ -1171,3 +1171,113 @@
       .brand-card, .brand-card-media img { transition: none; }
       .brand-card-media .brand-card-alt { animation: none; }
     }
+
+    /* ── Selector de estilo tras subir una foto ── */
+    .style-chooser-open { width: 100%; margin-bottom: 14px; }
+    .style-chooser-open:disabled { opacity: 0.45; cursor: not-allowed; }
+    .style-chooser {
+      width: min(94vw, 880px);
+      max-height: 94vh;
+      margin: auto;
+      padding: 24px;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      background: var(--surface);
+      color: var(--text-primary);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+      overflow: auto;
+    }
+    .style-chooser::backdrop { background: rgba(5, 5, 6, 0.78); backdrop-filter: blur(4px); }
+    .style-chooser[open] { animation: chooser-in 0.22s ease-out; }
+    @keyframes chooser-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+    .style-chooser-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .style-chooser-head h2 { font-size: clamp(22px, 3vw, 28px); letter-spacing: -0.03em; line-height: 1.15; }
+    .style-chooser-head p { color: var(--text-secondary); font-size: 14px; margin-top: 4px; }
+    .style-chooser-close {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .style-chooser-close:hover { color: var(--text-primary); }
+    .style-chooser-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .style-option {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      background: var(--bg);
+      color: var(--text-primary);
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .style-option:hover, .style-option:focus-visible { border-color: var(--brand-red); transform: translateY(-2px); outline: none; }
+    .style-option-media {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+      height: min(52vh, 440px);
+    }
+    .style-chooser.is-landscape .style-option-media { height: min(34vh, 300px); }
+    .style-option-media canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+    .style-option-info { display: flex; flex-direction: column; padding: 0 4px; }
+    .style-option-info strong { font-size: 18px; letter-spacing: -0.02em; }
+    .style-option-info small { color: var(--text-secondary); font-size: 13px; }
+    .style-option-cta {
+      margin: 0 4px 4px;
+      padding: 10px 14px;
+      border-radius: var(--radius-pill);
+      background: var(--brand-red);
+      color: #fff;
+      font-weight: 600;
+      font-size: 14px;
+      text-align: center;
+    }
+    .style-option:hover .style-option-cta { background: var(--brand-red-hover); }
+    .style-chooser-skip {
+      display: block;
+      margin: 16px auto 0;
+      padding: 10px 16px;
+      min-height: 40px;
+      border: 0;
+      background: none;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 14px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .style-chooser-skip:hover { color: var(--text-primary); }
+    @media (max-width: 560px) {
+      .style-chooser { padding: 16px; border-radius: 18px; }
+      .style-chooser-options { gap: 10px; }
+      .style-option { padding: 6px; border-radius: 14px; }
+      .style-option-media { height: min(36vh, 300px); }
+      .style-chooser.is-landscape .style-option-media { height: min(22vh, 180px); }
+      .style-option-info strong { font-size: 15px; }
+      .style-option-info small { font-size: 11px; }
+      .style-option-cta { padding: 9px 8px; font-size: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .style-chooser[open] { animation: none; }
+      .style-option { transition: none; }
+    }
+    .style-option-media { background: var(--surface-elevated); }
+    .style-chooser.is-landscape .style-option-media { height: auto; }
+    .style-chooser.is-landscape .style-option-media canvas { width: 100%; height: auto; }
+    @media (max-width: 560px) {
+      .style-chooser.is-landscape .style-option-media { height: auto; }
+    }

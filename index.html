@@ -32,6 +32,36 @@
   <div class="brush-cursor" id="brushCursor"></div>
   <div class="notice-region" id="noticeRegion" role="status" aria-live="polite"></div>
 
+  <!-- Chooser shown after uploading a photo: the photo in both brand styles -->
+  <dialog class="style-chooser" id="styleChooser" aria-labelledby="styleChooserTitle">
+    <div class="style-chooser-head">
+      <div>
+        <h2 id="styleChooserTitle">Elige el estilo de tu foto</h2>
+        <p>Así queda tu foto con cada estilo. Después podrás seguir editándola.</p>
+      </div>
+      <button type="button" class="style-chooser-close" id="styleChooserClose" aria-label="Cerrar">×</button>
+    </div>
+    <div class="style-chooser-options">
+      <button type="button" class="style-option" data-choose-style="oppein">
+        <span class="style-option-media"><canvas id="stylePreviewOppein" aria-hidden="true"></canvas></span>
+        <span class="style-option-info">
+          <strong>Oppein</strong>
+          <small>Cálido · Hogar · Moderno</small>
+        </span>
+        <span class="style-option-cta">Elegir este estilo</span>
+      </button>
+      <button type="button" class="style-option" data-choose-style="alhaja">
+        <span class="style-option-media"><canvas id="stylePreviewAlhaja" aria-hidden="true"></canvas></span>
+        <span class="style-option-info">
+          <strong>Alhaja Home</strong>
+          <small>Frío · Luminoso · Moderno</small>
+        </span>
+        <span class="style-option-cta">Elegir este estilo</span>
+      </button>
+    </div>
+    <button type="button" class="style-chooser-skip" id="styleChooserSkip">Mantener la foto original y editar</button>
+  </dialog>
+
   <div class="container">
     <header>
       <a href="#" class="brand">
@@ -169,6 +199,7 @@
               </div>
             </div>
 
+            <button type="button" class="btn-pill btn-subtle style-chooser-open" id="openStyleChooser" disabled>Elegir estilo de marca</button>
             <div class="section-label">Ajustes rápidos</div>
             <div class="preset-row">
               <button class="preset-btn" data-cf-handler-17="" aria-pressed="false">Natural</button>

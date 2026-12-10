@@ -115,6 +115,7 @@ const fileInput = document.getElementById('fileInput');
         return;
       }
 
+      offerStyleOnLoad = true; // show the Oppein / Alhaja Home chooser once this photo opens
       currentFileName = file.name.replace(/\.[^/.]+$/, "");
       document.getElementById('fileNameBadge').textContent = file.name;
 
@@ -301,6 +302,7 @@ const fileInput = document.getElementById('fileInput');
     }
 
     function loadSamplePhoto(url, label, isRawSample = false, onLoaded = null) {
+      offerStyleOnLoad = false;
       currentFileName = label.replace(/\.[^/.]+$/, "");
       document.getElementById('fileNameBadge').textContent = label;
       const ext = getExtension(label).toUpperCase();
@@ -370,6 +372,17 @@ const fileInput = document.getElementById('fileInput');
       updateResolutionLabel();
       renderImage();
       requestAnimationFrame(() => setComparePosition(50));
+      document.getElementById('openStyleChooser').disabled = false;
+
+      if (offerStyleOnLoad) {
+        offerStyleOnLoad = false;
+        // A newly uploaded photo starts neutral, then the user picks a style.
+        setAllSliders(null);
+        markPreset(null);
+        editedCanvas.style.filter = 'none';
+        renderImage();
+        requestAnimationFrame(openStyleChooser);
+      }
     }
 
     /* Zoom & Pan Controls */
@@ -1049,6 +1062,56 @@ const fileInput = document.getElementById('fileInput');
       btn.addEventListener('click', () => applyBrandStyle(btn.dataset.brandStyle, btn));
     });
 
+    /* Style chooser: after an upload, shows the photo in both brand styles side by side. */
+    let offerStyleOnLoad = false;
+    const styleChooser = document.getElementById('styleChooser');
+    const STYLE_PREVIEW_EDGE = 720;
+    const NEUTRAL = { exposure: 0, contrast: 0, highlights: 0, shadows: 0, saturation: 0, warmth: 0, denoise: 0, sharpen: 0 };
+
+    function renderStylePreview(canvas, sliders) {
+      const scale = Math.min(1, STYLE_PREVIEW_EDGE / Math.max(previewSrc.width, previewSrc.height));
+      const w = Math.max(1, Math.round(previewSrc.width * scale));
+      const h = Math.max(1, Math.round(previewSrc.height * scale));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      renderAdjusted(ctx, previewSrc, w, h, Object.assign({}, NEUTRAL, sliders), w / workCanvas.width, true);
+    }
+
+    function openStyleChooser() {
+      if (!sourceImage || !styleChooser) return;
+      renderStylePreview(document.getElementById('stylePreviewOppein'), BRAND_STYLES.oppein.sliders);
+      renderStylePreview(document.getElementById('stylePreviewAlhaja'), BRAND_STYLES.alhaja.sliders);
+      styleChooser.classList.toggle('is-landscape', previewSrc.width > previewSrc.height);
+      if (!styleChooser.open) styleChooser.showModal();
+    }
+
+    function closeStyleChooser() {
+      if (styleChooser?.open) styleChooser.close();
+    }
+
+    if (styleChooser) {
+      styleChooser.querySelectorAll('[data-choose-style]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.chooseStyle;
+          closeStyleChooser();
+          applyBrandStyle(key, document.querySelector(`.brand-card[data-brand-style="${key}"]`));
+        });
+      });
+      document.getElementById('styleChooserSkip').addEventListener('click', () => {
+        closeStyleChooser();
+        setAllSliders(null);
+        markPreset(null);
+        editedCanvas.style.filter = 'none';
+        renderImage();
+        document.getElementById('estudio').scrollIntoView({ behavior: 'smooth' });
+      });
+      document.getElementById('styleChooserClose').addEventListener('click', closeStyleChooser);
+      // Click on the dimmed backdrop closes it.
+      styleChooser.addEventListener('click', (e) => { if (e.target === styleChooser) closeStyleChooser(); });
+    }
+    document.getElementById('openStyleChooser').addEventListener('click', openStyleChooser);
+
     let exporting = false;
     async function exportPhoto() {
       if (!sourceImage) {
@@ -1330,6 +1393,7 @@ function imageFromBlob(blob) {
 }
 
 async function restoreProject(id) {
+  offerStyleOnLoad = false;
   projectMessage('Abriendo el proyecto…');
   try {
     const record = await projectOperation(['projects'], 'readonly', (tx, setResult) => {
