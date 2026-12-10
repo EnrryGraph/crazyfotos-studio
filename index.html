@@ -5,17 +5,38 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CrazyFotos Studio — Editor de fotos y vista previa RAW</title>
   <meta name="description" content="Edita JPG, PNG y WebP en tu navegador. Abre la vista previa integrada de algunos archivos RAW compatibles; ajusta luz y color con zoom y retoque local." />
+  <link rel="canonical" href="https://crazyfotos-studio.vercel.app/" />
+  <meta name="theme-color" content="#0a0a0b" />
+  <link rel="icon" href="/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="CrazyFotos Studio" />
+  <meta property="og:locale" content="es_ES" />
+  <meta property="og:url" content="https://crazyfotos-studio.vercel.app/" />
+  <meta property="og:title" content="CrazyFotos Studio — Editor de fotos y vista previa RAW" />
+  <meta property="og:description" content="Edita y retoca tus fotos en el navegador: luz, color, manchas y ojos rojos. JPG, PNG, WebP y RAW, en web y móvil. Tus fotos no salen de tu dispositivo." />
+  <meta property="og:image" content="https://crazyfotos-studio.vercel.app/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Logo de CrazyFotos Studio: un cerebro con un lente de cámara" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CrazyFotos Studio — Editor de fotos y vista previa RAW" />
+  <meta name="twitter:description" content="Edita y retoca tus fotos en el navegador. JPG, PNG, WebP y RAW, en web y móvil." />
+  <meta name="twitter:image" content="https://crazyfotos-studio.vercel.app/og-image.jpg" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
 
   <div class="brush-cursor" id="brushCursor"></div>
+  <div class="notice-region" id="noticeRegion" role="status" aria-live="polite"></div>
 
   <div class="container">
     <header>
       <a href="#" class="brand">
-        <span class="brand-dot"></span>
-        Crazy<span>Fotos</span>
+        <img class="brand-logo" src="/icons/icon-192.png" alt="" width="28" height="28" />
+        <span class="brand-name">Crazy<span>Fotos</span></span>
       </a>
       <nav>
         <a href="#estudio">Editor de fotos</a>
@@ -61,7 +82,7 @@
             </div>
 
             <div class="tool-group">
-              <button class="tool-btn" data-cf-handler-5="" title="Deshacer último toque">
+              <button class="tool-btn" id="undoBtn" data-cf-handler-5="" title="Deshacer último toque (Ctrl+Z)" disabled>
                 <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
                 Deshacer
               </button>
@@ -78,20 +99,20 @@
 
               <div class="brush-control">
                 <span>Tamaño: <strong id="brushSizeVal" style="color: var(--text-primary);">22px</strong></span>
-                <input type="range" id="brushSize" min="6" max="80" value="22" data-cf-handler-8="" />
+                <input type="range" id="brushSize" aria-label="Tamaño del pincel" min="6" max="80" value="22" data-cf-handler-8="" />
                 <div class="size-presets">
-                  <button class="size-dot-btn" data-cf-handler-9="">S</button>
-                  <button class="size-dot-btn" data-cf-handler-10="">M</button>
-                  <button class="size-dot-btn" data-cf-handler-11="">L</button>
+                  <button class="size-dot-btn" data-cf-handler-9="" aria-label="Pincel pequeño">S</button>
+                  <button class="size-dot-btn" data-cf-handler-10="" aria-label="Pincel mediano">M</button>
+                  <button class="size-dot-btn" data-cf-handler-11="" aria-label="Pincel grande">L</button>
                 </div>
               </div>
             </div>
 
             <div class="zoom-controls" title="Zoom de la foto (también puedes usar la rueda del ratón)">
-              <button class="zoom-btn" data-cf-handler-12="">−</button>
+              <button class="zoom-btn" data-cf-handler-12="" aria-label="Alejar">−</button>
               <span class="zoom-readout" id="zoomReadout">100%</span>
-              <button class="zoom-btn" data-cf-handler-13="">+</button>
-              <button class="zoom-btn" data-cf-handler-14="">1:1</button>
+              <button class="zoom-btn" data-cf-handler-13="" aria-label="Acercar">+</button>
+              <button class="zoom-btn" data-cf-handler-14="" aria-label="Restablecer zoom">1:1</button>
             </div>
           </div>
 
@@ -150,35 +171,35 @@
 
             <div class="section-label">Ajustes rápidos</div>
             <div class="preset-row">
-              <button class="preset-btn active" data-cf-handler-17="">Natural</button>
-              <button class="preset-btn" data-cf-handler-18="">Cálido</button>
-              <button class="preset-btn" data-cf-handler-19="">B&N Plata</button>
+              <button class="preset-btn" data-cf-handler-17="" aria-pressed="false">Natural</button>
+              <button class="preset-btn" data-cf-handler-18="" aria-pressed="false">Cálido</button>
+              <button class="preset-btn" data-cf-handler-19="" aria-pressed="false">B&N Plata</button>
             </div>
 
             <div class="section-label">Luz & Color</div>
             <div class="sliders-group">
               <div class="slider-item">
-                <label>Exposición <span id="valExposure">0</span></label>
+                <label for="exposure">Exposición <span id="valExposure">0</span></label>
                 <input type="range" id="exposure" min="-50" max="50" value="0" data-cf-handler-20="" />
               </div>
               <div class="slider-item">
-                <label>Contraste <span id="valContrast">0</span></label>
+                <label for="contrast">Contraste <span id="valContrast">0</span></label>
                 <input type="range" id="contrast" min="-40" max="60" value="0" data-cf-handler-21="" />
               </div>
               <div class="slider-item">
-                <label>Altas luces <span id="valHighlights">0</span></label>
+                <label for="highlights">Altas luces <span id="valHighlights">0</span></label>
                 <input type="range" id="highlights" min="-100" max="100" value="0" data-cf-handler-22="" />
               </div>
               <div class="slider-item">
-                <label>Sombras <span id="valShadows">0</span></label>
+                <label for="shadows">Sombras <span id="valShadows">0</span></label>
                 <input type="range" id="shadows" min="-100" max="100" value="0" data-cf-handler-23="" />
               </div>
               <div class="slider-item">
-                <label>Saturación <span id="valSaturation">0</span></label>
+                <label for="saturation">Saturación <span id="valSaturation">0</span></label>
                 <input type="range" id="saturation" min="-100" max="100" value="0" data-cf-handler-24="" />
               </div>
               <div class="slider-item">
-                <label>Calidez (Balance blancos) <span id="valWarmth">0</span></label>
+                <label for="warmth">Calidez (Balance blancos) <span id="valWarmth">0</span></label>
                 <input type="range" id="warmth" min="-40" max="50" value="0" data-cf-handler-25="" />
               </div>
             </div>
@@ -186,11 +207,11 @@
             <div class="section-label">Suavizado & Nitidez</div>
             <div class="sliders-group">
               <div class="slider-item">
-                <label>Disminución de ruido <span id="valDenoise">0%</span></label>
+                <label for="denoise">Disminución de ruido <span id="valDenoise">0%</span></label>
                 <input type="range" id="denoise" min="0" max="100" value="0" data-cf-handler-26="" />
               </div>
               <div class="slider-item">
-                <label>Mejorar calidad / Nitidez <span id="valSharpen">0%</span></label>
+                <label for="sharpen">Mejorar calidad / Nitidez <span id="valSharpen">0%</span></label>
                 <input type="range" id="sharpen" min="0" max="100" value="0" data-cf-handler-27="" />
               </div>
             </div>
@@ -200,7 +221,7 @@
                 <h4>Tamaño de salida</h4>
                 <span>Reescalado bicúbico al exportar</span>
               </div>
-              <select id="upscaleFactor" class="upscale-select" data-cf-handler-28="">
+              <select id="upscaleFactor" class="upscale-select" aria-label="Tamaño de salida" data-cf-handler-28="">
                 <option value="1">1× Original</option>
                 <option value="2">2× HD</option>
                 <option value="4">4× Ultra</option>

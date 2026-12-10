@@ -951,7 +951,7 @@
       .tool-btn { min-height: 40px; padding: 8px 12px; }
       .mode-pill { min-height: 32px; padding: 5px 10px; }
       .zoom-btn { min-height: 36px; min-width: 36px; }
-      .size-dot-btn { min-height: 30px; min-width: 28px; }
+      .size-dot-btn { min-height: 40px; min-width: 40px; font-size: 12px; }
 
       .controls-panel { padding: 14px; }
       .preset-btn { min-height: 38px; }
@@ -987,3 +987,75 @@
   .project-actions { width: 100%; }
   .project-actions button { flex: 1; }
 }
+
+    /* ── v2.4: logo, undo state, touch sizes, in-page notices ── */
+    .brand-logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: block;
+      box-shadow: 0 0 14px rgba(229, 25, 44, 0.45);
+    }
+
+    .tool-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .tool-btn:disabled:hover { color: var(--text-secondary); border-color: var(--border); }
+
+    @media (pointer: coarse) {
+      .size-dot-btn { min-height: 40px; min-width: 40px; font-size: 12px; }
+      .zoom-btn { min-height: 40px; min-width: 40px; }
+    }
+
+    .notice-region {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: min(92vw, 460px);
+      pointer-events: none;
+    }
+    .notice {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--text-secondary);
+      color: var(--text-primary);
+      font-size: 14px;
+      line-height: 1.4;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      animation: notice-in 0.2s ease-out;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .notice span { flex: 1; }
+    .notice-error { border-left-color: var(--brand-red); }
+    .notice-success { border-left-color: #2fbf71; }
+    .notice.leaving { opacity: 0; transform: translateY(6px); }
+    .notice-close {
+      background: none;
+      border: 0;
+      color: var(--text-secondary);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      min-width: 28px;
+      min-height: 28px;
+      margin: -4px -6px -4px 0;
+    }
+    .notice-close:hover { color: var(--text-primary); }
+    @keyframes notice-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .notice { animation: none; transition: none; }
+    }
+    .brand .brand-name { color: var(--text-primary); }
+    .brand .brand-name span { color: var(--brand-red); }

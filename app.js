@@ -21,7 +21,22 @@ const fileInput = document.getElementById('fileInput');
     let activeTool = 'compare'; // 'compare' | 'heal' | 'redeye' | 'pan'
     let healShape = 'brush'; // 'brush' | 'circle'
     let brushSizePx = 22;
+
+    // Undo keeps only the 256 px tiles a retouch touched (not full copies of the photo),
+    // so a 24 MP photo no longer needs ~370 MB of memory for four undo steps.
+    const UNDO_TILE = 256;
+    const MAX_UNDO_STEPS = 30;
+    const MAX_UNDO_BYTES = 160 * 1024 * 1024;
     let undoStack = [];
+    let pendingPatch = null;
+    let workDirty = false; // true once the full-resolution photo has retouches
+
+    // Editing happens on a screen-sized preview; full resolution is only rendered on export.
+    const PREVIEW_MAX_EDGE = 2048;
+    let previewScale = 1;
+    // Screen-sized copy of workCanvas; only the retouched areas are refreshed.
+    const previewSrc = document.createElement('canvas');
+    const previewSrcCtx = previewSrc.getContext('2d');
 
     // Zoom & Pan state
     let zoomLevel = 1;
@@ -88,15 +103,15 @@ const fileInput = document.getElementById('fileInput');
       const isRaw = rawExtensions.has(ext);
 
       if (!isRaw && !standardMimeTypes.has(file.type)) {
-        alert('Formato no compatible. Usa JPG, PNG, WebP o un RAW con vista previa integrada.');
+        notify('Formato no compatible. Usa JPG, PNG, WebP o un RAW con vista previa integrada.', 'error');
         return;
       }
       if (isRaw && file.size > MAX_RAW_BYTES) {
-        alert('El archivo RAW supera los 100 MB permitidos en el navegador.');
+        notify('El archivo RAW supera los 100 MB permitidos en el navegador.', 'error');
         return;
       }
       if (!isRaw && file.size > MAX_STANDARD_BYTES) {
-        alert('La imagen supera los 100 MB. Usa un archivo más pequeño.');
+        notify('La imagen supera los 100 MB. Usa un archivo más pequeño.', 'error');
         return;
       }
 
@@ -119,7 +134,7 @@ const fileInput = document.getElementById('fileInput');
       };
       img.onerror = () => {
         URL.revokeObjectURL(url);
-        alert('No se pudo abrir la imagen. Comprueba que sea un JPG, PNG o WebP válido.');
+        notify('No se pudo abrir la imagen. Comprueba que sea un JPG, PNG o WebP válido.', 'error');
       };
       img.src = url;
     }
@@ -139,7 +154,9 @@ const fileInput = document.getElementById('fileInput');
 
         const buffer = await file.arrayBuffer();
         const bytes = new Uint8Array(buffer);
-        const jpegCandidates = extractEmbeddedJpegs(bytes);
+        // The byte scan runs in a Web Worker so the page stays responsive with large RAW files.
+        const ranges = await findEmbeddedJpegRanges(buffer);
+        const jpegCandidates = ranges.map(([start, end]) => bytes.subarray(start, end));
 
         if (jpegCandidates.length > 0) {
           jpegCandidates.sort((a, b) => b.length - a.length);
@@ -173,11 +190,26 @@ const fileInput = document.getElementById('fileInput');
         }
 
         showLoader(false);
-        alert(`No se encontró una vista previa compatible dentro de este archivo .${extLabel.toLowerCase()}.`);
+        notify(`No se encontró una vista previa compatible dentro de este archivo .${extLabel.toLowerCase()}.`, 'error');
       } catch (err) {
         showLoader(false);
-        alert('Ocurrió un error al leer el archivo RAW.');
+        notify('Ocurrió un error al leer el archivo RAW.', 'error');
       }
+    }
+
+    function findEmbeddedJpegRanges(buffer) {
+      return new Promise((resolve) => {
+        let worker;
+        try {
+          worker = new Worker('/raw-worker.js');
+        } catch (err) {
+          resolve([]);
+          return;
+        }
+        worker.onmessage = (e) => { worker.terminate(); resolve(Array.isArray(e.data) ? e.data : []); };
+        worker.onerror = () => { worker.terminate(); resolve([]); };
+        worker.postMessage(buffer);
+      });
     }
 
     function tryLoadImageFromUrl(url) {
@@ -187,51 +219,6 @@ const fileInput = document.getElementById('fileInput');
         img.onerror = () => resolve(null);
         img.src = url;
       });
-    }
-
-    function extractEmbeddedJpegs(bytes) {
-      const results = [];
-      const len = bytes.length;
-      let i = 0;
-
-      while (i < len - 4) {
-        if (bytes[i] === 0xFF && bytes[i + 1] === 0xD8 && bytes[i + 2] === 0xFF) {
-          const marker = bytes[i + 3];
-          if (marker === 0xE0 || marker === 0xE1 || marker === 0xE2 || marker === 0xDB || marker === 0xC0 || marker === 0xC4 || marker === 0xFE) {
-            const start = i;
-            let j = i + 4;
-            let foundEnd = -1;
-
-            while (j < len - 1) {
-              if (bytes[j] !== 0xFF) { j++; continue; }
-              const segMarker = bytes[j + 1];
-              if (segMarker === 0x00 || (segMarker >= 0xD0 && segMarker <= 0xD7)) { j += 2; continue; }
-              if (segMarker === 0xD9) { foundEnd = j + 2; break; }
-              if (segMarker === 0xDA) {
-                j += 2;
-                while (j < len - 1) {
-                  if (bytes[j] === 0xFF && bytes[j + 1] === 0xD9) { foundEnd = j + 2; break; }
-                  j++;
-                }
-                break;
-              }
-              if (j + 3 < len) {
-                const segLen = (bytes[j + 2] << 8) | bytes[j + 3];
-                if (segLen >= 2 && j + 2 + segLen <= len) { j += 2 + segLen; continue; }
-              }
-              j++;
-            }
-
-            if (foundEnd > start && (foundEnd - start) > 15_000) {
-              results.push(bytes.subarray(start, foundEnd));
-              i = foundEnd;
-              continue;
-            }
-          }
-        }
-        i++;
-      }
-      return results;
     }
 
     function tryDecodeUncompressedRgbTiff(buffer) {
@@ -327,7 +314,7 @@ const fileInput = document.getElementById('fileInput');
         });
         document.getElementById('estudio').scrollIntoView({ behavior: 'smooth' });
       };
-      img.onerror = () => alert('La muestra no pudo cargarse. Comprueba tu conexión.');
+      img.onerror = () => notify('La muestra no pudo cargarse. Comprueba tu conexión.', 'error');
       img.src = url;
     }
 
@@ -336,13 +323,14 @@ const fileInput = document.getElementById('fileInput');
       const h = img.naturalHeight || img.height;
 
       if (w * h > MAX_PIXELS) {
-        alert('Esta imagen supera 48 megapíxeles. Para conservar toda la resolución hace falta procesarla en un servidor.');
+        notify('Esta imagen supera 48 megapíxeles. Para conservar toda la resolución hace falta procesarla en un servidor.', 'error');
         return;
       }
 
       sourceImage = img;
       activeProjectId = null;
-      undoStack = [];
+      clearUndo();
+      workDirty = false;
       dropEmpty.style.display = 'none';
       compareStage.classList.add('active');
       resetZoom();
@@ -357,16 +345,26 @@ const fileInput = document.getElementById('fileInput');
         rawModeBanner.classList.remove('visible');
       }
 
-      originalCanvas.width = w;
-      originalCanvas.height = h;
-      editedCanvas.width = w;
-      editedCanvas.height = h;
+      // workCanvas keeps the full-resolution photo (retouches are applied there);
+      // the two visible canvases only hold a screen-sized preview, so every slider move stays fast.
+      previewScale = Math.min(1, PREVIEW_MAX_EDGE / Math.max(w, h));
+      const pw = Math.max(1, Math.round(w * previewScale));
+      const ph = Math.max(1, Math.round(h * previewScale));
+
+      originalCanvas.width = pw;
+      originalCanvas.height = ph;
+      editedCanvas.width = pw;
+      editedCanvas.height = ph;
       workCanvas.width = w;
       workCanvas.height = h;
 
-      originalCanvas.getContext('2d').drawImage(img, 0, 0);
+      const origCtx = originalCanvas.getContext('2d');
+      origCtx.imageSmoothingQuality = 'high';
+      origCtx.drawImage(img, 0, 0, pw, ph);
       workCtx.drawImage(img, 0, 0);
-      saveUndoState();
+      previewSrc.width = pw;
+      previewSrc.height = ph;
+      syncPreview();
 
       updateResolutionLabel();
       renderImage();
@@ -444,7 +442,7 @@ const fileInput = document.getElementById('fileInput');
       if (isDrawingStroke) {
         isDrawingStroke = false;
         lastStrokePt = null;
-        saveUndoState();
+        commitUndoStep();
         renderImage();
       }
       isSliding = false;
@@ -496,9 +494,10 @@ const fileInput = document.getElementById('fileInput');
     });
 
     function getCanvasCoords(e) {
+      // Coordinates in the full-resolution photo (workCanvas), not the on-screen preview.
       const rect = editedCanvas.getBoundingClientRect();
-      const scaleX = editedCanvas.width / rect.width;
-      const scaleY = editedCanvas.height / rect.height;
+      const scaleX = workCanvas.width / rect.width;
+      const scaleY = workCanvas.height / rect.height;
       return {
         x: Math.round((e.clientX - rect.left) * scaleX),
         y: Math.round((e.clientY - rect.top) * scaleY),
@@ -521,14 +520,14 @@ const fileInput = document.getElementById('fileInput');
     compareStage.addEventListener('pointerdown', (e) => {
       if (!sourceImage) return;
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      compareStage.setPointerCapture(e.pointerId);
+      try { compareStage.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
 
       // Two-finger pinch-to-zoom & pan takes priority in any tool mode
       if (activePointers.size === 2) {
         if (isDrawingStroke) {
           isDrawingStroke = false;
           lastStrokePt = null;
-          saveUndoState();
+          commitUndoStep();
           renderImage();
         }
         isSliding = false;
@@ -563,7 +562,7 @@ const fileInput = document.getElementById('fileInput');
 
       if (activeTool === 'redeye') {
         applyRedEyeFix(pt.x, pt.y, pt.radius);
-        saveUndoState();
+        commitUndoStep();
         renderImage();
         return;
       }
@@ -571,7 +570,7 @@ const fileInput = document.getElementById('fileInput');
       if (activeTool === 'heal') {
         if (healShape === 'circle') {
           applyMagicHeal(pt.x, pt.y, pt.radius);
-          saveUndoState();
+          commitUndoStep();
           renderImage();
         } else {
           isDrawingStroke = true;
@@ -648,7 +647,7 @@ const fileInput = document.getElementById('fileInput');
       if (isDrawingStroke) {
         isDrawingStroke = false;
         lastStrokePt = null;
-        saveUndoState();
+        commitUndoStep();
         renderImage();
       }
 
@@ -675,15 +674,22 @@ const fileInput = document.getElementById('fileInput');
       const bh = y1 - y0;
       if (bw <= 0 || bh <= 0) return;
 
+      rememberRegion(x0, y0, x1, y1);
       // Read only the local bounding box for fast, lightweight performance
       const imgData = workCtx.getImageData(x0, y0, bw, bh);
       const data = imgData.data;
 
+      // Average colour of the ring around the spot. Sampling a grid (not every pixel)
+      // keeps big brushes on high-resolution photos fast; squared distances avoid sqrt.
+      const r2 = r * r;
+      const outer2 = outerR * outerR;
+      const sampleStep = Math.max(1, Math.floor(r / 24));
       let avgR = 0, avgG = 0, avgB = 0, count = 0;
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const dist = Math.hypot(x - cx, y - cy);
-          if (dist >= r && dist <= outerR) {
+      for (let y = y0; y < y1; y += sampleStep) {
+        const dy2 = (y - cy) * (y - cy);
+        for (let x = x0; x < x1; x += sampleStep) {
+          const d2 = (x - cx) * (x - cx) + dy2;
+          if (d2 >= r2 && d2 <= outer2) {
             const idx = ((y - y0) * bw + (x - x0)) * 4;
             avgR += data[idx];
             avgG += data[idx + 1];
@@ -698,21 +704,26 @@ const fileInput = document.getElementById('fileInput');
       avgG /= count;
       avgB /= count;
 
-      for (let y = Math.max(y0, cy - r); y < Math.min(y1, cy + r); y++) {
-        for (let x = Math.max(x0, cx - r); x < Math.min(x1, cx + r); x++) {
-          const dist = Math.hypot(x - cx, y - cy);
-          if (dist <= r) {
-            const falloff = Math.pow(1 - dist / r, 1.55);
-            const idx = ((y - y0) * bw + (x - x0)) * 4;
-            const grain = (Math.random() - 0.5) * 5;
-            data[idx] = Math.min(255, Math.max(0, data[idx] * (1 - falloff) + (avgR + grain) * falloff));
-            data[idx + 1] = Math.min(255, Math.max(0, data[idx + 1] * (1 - falloff) + (avgG + grain) * falloff));
-            data[idx + 2] = Math.min(255, Math.max(0, data[idx + 2] * (1 - falloff) + (avgB + grain) * falloff));
-          }
+      const yStart = Math.max(y0, cy - r), yEnd = Math.min(y1, cy + r);
+      const xStart = Math.max(x0, cx - r), xEnd = Math.min(x1, cx + r);
+      for (let y = yStart; y < yEnd; y++) {
+        const dy2 = (y - cy) * (y - cy);
+        let idx = ((y - y0) * bw + (xStart - x0)) * 4;
+        for (let x = xStart; x < xEnd; x++, idx += 4) {
+          const d2 = (x - cx) * (x - cx) + dy2;
+          if (d2 > r2) continue;
+          const falloff = Math.pow(1 - Math.sqrt(d2) / r, 1.55);
+          const keep = 1 - falloff;
+          const grain = (Math.random() - 0.5) * 5;
+          // data is a Uint8ClampedArray: values are clamped to 0–255 on assignment.
+          data[idx] = data[idx] * keep + (avgR + grain) * falloff;
+          data[idx + 1] = data[idx + 1] * keep + (avgG + grain) * falloff;
+          data[idx + 2] = data[idx + 2] * keep + (avgB + grain) * falloff;
         }
       }
 
       workCtx.putImageData(imgData, x0, y0);
+      syncPreview(x0, y0, x1, y1);
     }
 
     function applyRedEyeFix(cx, cy, r) {
@@ -724,6 +735,7 @@ const fileInput = document.getElementById('fileInput');
       const bh = Math.min(h, cy + r) - y0;
       if (bw <= 0 || bh <= 0) return;
 
+      rememberRegion(x0, y0, x0 + bw, y0 + bh);
       const imgData = workCtx.getImageData(x0, y0, bw, bh);
       const data = imgData.data;
 
@@ -746,83 +758,117 @@ const fileInput = document.getElementById('fileInput');
       }
 
       workCtx.putImageData(imgData, x0, y0);
+      syncPreview(x0, y0, x0 + bw, y0 + bh);
     }
+
+    // Copies a region of the full-resolution photo into the preview copy (whole photo without arguments).
+    function syncPreview(x0 = 0, y0 = 0, x1 = workCanvas.width, y1 = workCanvas.height) {
+      const s = previewScale;
+      const px0 = Math.max(0, Math.floor(x0 * s) - 1);
+      const py0 = Math.max(0, Math.floor(y0 * s) - 1);
+      const px1 = Math.min(previewSrc.width, Math.ceil(x1 * s) + 1);
+      const py1 = Math.min(previewSrc.height, Math.ceil(y1 * s) + 1);
+      if (px1 <= px0 || py1 <= py0) return;
+      previewSrcCtx.imageSmoothingEnabled = true;
+      previewSrcCtx.imageSmoothingQuality = 'high';
+      previewSrcCtx.clearRect(px0, py0, px1 - px0, py1 - py0);
+      previewSrcCtx.drawImage(workCanvas, px0 / s, py0 / s, (px1 - px0) / s, (py1 - py0) / s, px0, py0, px1 - px0, py1 - py0);
+    }
+
     function scheduleRender() {
       if (renderScheduled) return;
       renderScheduled = true;
       requestAnimationFrame(() => {
         renderScheduled = false;
-        renderImage();
+        renderImage({ quick: true });
       });
     }
 
-    function renderImage() {
-      if (!sourceImage) return;
+    const SLIDER_IDS = ['exposure', 'contrast', 'highlights', 'shadows', 'saturation', 'warmth', 'denoise', 'sharpen'];
 
-      const exp = parseInt(document.getElementById('exposure').value, 10);
-      const con = parseInt(document.getElementById('contrast').value, 10);
-      const warm = parseInt(document.getElementById('warmth').value, 10);
-      const highlights = parseInt(document.getElementById('highlights').value, 10);
-      const shadows = parseInt(document.getElementById('shadows').value, 10);
-      const saturation = parseInt(document.getElementById('saturation').value, 10);
-      const denoise = parseInt(document.getElementById('denoise').value, 10);
-      const sharpen = parseInt(document.getElementById('sharpen').value, 10);
+    function readAdjustments() {
+      const a = {};
+      for (const id of SLIDER_IDS) a[id] = parseInt(document.getElementById(id).value, 10);
+      return a;
+    }
 
-      document.getElementById('valExposure').textContent = exp > 0 ? `+${exp}` : exp;
-      document.getElementById('valContrast').textContent = con > 0 ? `+${con}` : con;
-      document.getElementById('valWarmth').textContent = warm > 0 ? `+${warm}` : warm;
-      document.getElementById('valHighlights').textContent = highlights > 0 ? `+${highlights}` : highlights;
-      document.getElementById('valShadows').textContent = shadows > 0 ? `+${shadows}` : shadows;
-      document.getElementById('valSaturation').textContent = saturation > 0 ? `+${saturation}` : saturation;
-      document.getElementById('valDenoise').textContent = `${denoise}%`;
-      document.getElementById('valSharpen').textContent = `${sharpen}%`;
+    function updateValueLabels(a) {
+      const signed = v => (v > 0 ? `+${v}` : `${v}`);
+      document.getElementById('valExposure').textContent = signed(a.exposure);
+      document.getElementById('valContrast').textContent = signed(a.contrast);
+      document.getElementById('valWarmth').textContent = signed(a.warmth);
+      document.getElementById('valHighlights').textContent = signed(a.highlights);
+      document.getElementById('valShadows').textContent = signed(a.shadows);
+      document.getElementById('valSaturation').textContent = signed(a.saturation);
+      document.getElementById('valDenoise').textContent = `${a.denoise}%`;
+      document.getElementById('valSharpen').textContent = `${a.sharpen}%`;
+    }
 
-      const brightnessVal = 100 + exp;
-      const contrastVal = 100 + con + Math.round(sharpen * 0.14);
-      const sepiaVal = warm > 0 ? warm * 0.45 : 0;
-      const hueVal = warm < 0 ? warm * 0.4 : 0;
-      const blurPx = denoise > 0 ? (denoise / 100) * 1.15 : 0;
+    // Draws the retouched photo (workCanvas) into ctx at w×h with every adjustment applied.
+    // pixelScale = output pixels per full-resolution pixel, so noise reduction looks the same
+    // on the small preview and on the full-size download.
+    function renderAdjusted(ctx, source, w, h, a, pixelScale, withSharpen) {
+      const brightnessVal = 100 + a.exposure;
+      const contrastVal = 100 + a.contrast + Math.round(a.sharpen * 0.14);
+      const sepiaVal = a.warmth > 0 ? a.warmth * 0.45 : 0;
+      const hueVal = a.warmth < 0 ? a.warmth * 0.4 : 0;
+      const blurPx = a.denoise > 0 ? (a.denoise / 100) * 1.15 * pixelScale : 0;
 
-      editCtx.clearRect(0, 0, editedCanvas.width, editedCanvas.height);
-      editCtx.filter = `brightness(${brightnessVal}%) contrast(${contrastVal}%) saturate(${100 + saturation}%) sepia(${sepiaVal}%) hue-rotate(${hueVal}deg) blur(${blurPx.toFixed(2)}px)`;
-      editCtx.drawImage(workCanvas, 0, 0);
-      editCtx.filter = 'none';
+      ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.filter = `brightness(${brightnessVal}%) contrast(${contrastVal}%) saturate(${100 + a.saturation}%) sepia(${sepiaVal}%) hue-rotate(${hueVal}deg) blur(${blurPx.toFixed(2)}px)`;
+      ctx.drawImage(source, 0, 0, w, h);
+      ctx.filter = 'none';
 
-      if (highlights || shadows) {
-        const pixels = editCtx.getImageData(0, 0, editedCanvas.width, editedCanvas.height);
+      if (a.highlights || a.shadows) {
+        const pixels = ctx.getImageData(0, 0, w, h);
         const d = pixels.data;
         for (let i = 0; i < d.length; i += 4) {
           const lum = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
-          const shadowWeight = Math.pow(1 - lum, 2);
-          const highlightWeight = Math.pow(lum, 2);
-          const shift = (shadows * shadowWeight + highlights * highlightWeight) * 0.55;
+          const shadowWeight = (1 - lum) * (1 - lum);
+          const highlightWeight = lum * lum;
+          const shift = (a.shadows * shadowWeight + a.highlights * highlightWeight) * 0.55;
           d[i] += shift;
           d[i + 1] += shift;
           d[i + 2] += shift;
         }
-        editCtx.putImageData(pixels, 0, 0);
+        ctx.putImageData(pixels, 0, 0);
       }
 
-      if (sharpen > 0 && !isDrawingStroke) {
-        applySharpenPass(editCtx, editedCanvas.width, editedCanvas.height, sharpen / 100);
+      if (a.sharpen > 0 && withSharpen) {
+        applySharpenPass(ctx, w, h, a.sharpen / 100);
       }
     }
 
+    // quick: used while a slider is being dragged. Sharpening (the slowest step) is skipped
+    // and applied once the slider has been still for a moment.
+    let fullRenderTimer = null;
+    function renderImage({ quick = false } = {}) {
+      if (!sourceImage) return;
+      clearTimeout(fullRenderTimer);
+      const a = readAdjustments();
+      updateValueLabels(a);
+      const deferSharpen = quick && a.sharpen > 0;
+      renderAdjusted(editCtx, previewSrc, editedCanvas.width, editedCanvas.height, a, previewScale, !isDrawingStroke && !deferSharpen);
+      if (deferSharpen && !isDrawingStroke) fullRenderTimer = setTimeout(() => renderImage(), 160);
+    }
+
+    // Unsharp mask: out = src·(1 + 4k) − k·(up + down + left + right).
     function applySharpenPass(ctx, w, h, amount) {
       const imgData = ctx.getImageData(0, 0, w, h);
       const src = new Uint8ClampedArray(imgData.data);
-      const dst = imgData.data;
-      const strength = amount * 0.65;
+      const dst = imgData.data; // clamped to 0–255 on assignment
+      const k = amount * 0.65;
+      const centerK = 1 + 4 * k;
+      const row = w * 4;
 
       for (let y = 1; y < h - 1; y++) {
-        for (let x = 1; x < w - 1; x++) {
-          const i = (y * w + x) * 4;
-          for (let c = 0; c < 3; c++) {
-            const center = src[i + c] * 5;
-            const neighbors = src[i - 4 + c] + src[i + 4 + c] + src[i - w * 4 + c] + src[i + w * 4 + c];
-            const sharpVal = center - neighbors;
-            dst[i + c] = Math.min(255, Math.max(0, src[i + c] * (1 - strength) + sharpVal * strength));
-          }
+        let i = (y * w + 1) * 4;
+        for (let x = 1; x < w - 1; x++, i += 4) {
+          dst[i] = src[i] * centerK - k * (src[i - 4] + src[i + 4] + src[i - row] + src[i + row]);
+          dst[i + 1] = src[i + 1] * centerK - k * (src[i - 3] + src[i + 5] + src[i + 1 - row] + src[i + 1 + row]);
+          dst[i + 2] = src[i + 2] * centerK - k * (src[i - 2] + src[i + 6] + src[i + 2 - row] + src[i + 2 + row]);
         }
       }
       ctx.putImageData(imgData, 0, 0);
@@ -839,90 +885,199 @@ const fileInput = document.getElementById('fileInput');
       document.getElementById('resolutionLabel').textContent = allowed ? `${w} × ${h} px (${factor}×)` : 'Demasiado grande; baja la escala';
     }
 
-    function saveUndoState() {
-      if (undoStack.length >= 4) undoStack.shift();
-      undoStack.push(workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height));
+    /* Undo: saves the original pixels of each 256 px tile the first time a retouch touches it. */
+    function rememberRegion(x0, y0, x1, y1) {
+      if (!pendingPatch) pendingPatch = new Map();
+      const W = workCanvas.width;
+      const H = workCanvas.height;
+      const tx0 = Math.floor(Math.max(0, x0) / UNDO_TILE);
+      const ty0 = Math.floor(Math.max(0, y0) / UNDO_TILE);
+      const tx1 = Math.floor((Math.min(W, x1) - 1) / UNDO_TILE);
+      const ty1 = Math.floor((Math.min(H, y1) - 1) / UNDO_TILE);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const key = `${tx},${ty}`;
+          if (pendingPatch.has(key)) continue;
+          const x = tx * UNDO_TILE;
+          const y = ty * UNDO_TILE;
+          const w = Math.min(UNDO_TILE, W - x);
+          const h = Math.min(UNDO_TILE, H - y);
+          pendingPatch.set(key, { x, y, data: workCtx.getImageData(x, y, w, h) });
+        }
+      }
+    }
+
+    function commitUndoStep() {
+      if (!pendingPatch || pendingPatch.size === 0) { pendingPatch = null; return; }
+      const tiles = Array.from(pendingPatch.values());
+      const bytes = tiles.reduce((sum, t) => sum + t.data.data.length, 0);
+      pendingPatch = null;
+      undoStack.push({ tiles, bytes });
+      workDirty = true;
+      let total = undoStack.reduce((sum, s) => sum + s.bytes, 0);
+      while (undoStack.length > 1 && (undoStack.length > MAX_UNDO_STEPS || total > MAX_UNDO_BYTES)) {
+        total -= undoStack.shift().bytes;
+      }
+      updateUndoButton();
+    }
+
+    function clearUndo() {
+      undoStack = [];
+      pendingPatch = null;
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('undoBtn');
+      if (btn) btn.disabled = undoStack.length === 0;
     }
 
     function undoRetouch() {
-      if (undoStack.length <= 1) return;
-      undoStack.pop();
-      workCtx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+      if (isDrawingStroke) {
+        isDrawingStroke = false;
+        lastStrokePt = null;
+        commitUndoStep();
+      }
+      const step = undoStack.pop();
+      if (!step) return;
+      for (const t of step.tiles) {
+        workCtx.putImageData(t.data, t.x, t.y);
+        syncPreview(t.x, t.y, t.x + t.data.width, t.y + t.data.height);
+      }
+      updateUndoButton();
       renderImage();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      if (e.target instanceof Element && e.target.closest('input[type="text"], textarea, [contenteditable="true"]')) return;
+      if (!sourceImage || undoStack.length === 0) return;
+      e.preventDefault();
+      undoRetouch();
+    });
+
+    /* Quick presets: each one sets all eight sliders, so switching presets never leaves leftovers. */
+    const PRESETS = {
+      natural: { exposure: 4, contrast: 8, highlights: 0, shadows: 0, saturation: 0, warmth: 4, denoise: 10, sharpen: 15 },
+      portra:  { exposure: 8, contrast: 14, highlights: 0, shadows: 0, saturation: 0, warmth: 22, denoise: 15, sharpen: 10 },
+      mono:    { exposure: 6, contrast: 28, highlights: 0, shadows: 0, saturation: 0, warmth: 0, denoise: 20, sharpen: 25 }
+    };
+
+    function markPreset(btn) {
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        const on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
     }
 
     function applyPreset(type, btn) {
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      if (type === 'natural') setSliders(4, 8, 4, 10, 15);
-      else if (type === 'portra') setSliders(8, 14, 22, 15, 10);
-      else if (type === 'mono') {
-        setSliders(6, 28, 0, 20, 25);
-        editedCanvas.style.filter = 'grayscale(100%)';
-        renderImage();
-        return;
-      }
-      editedCanvas.style.filter = 'none';
+      markPreset(btn);
+      setAllSliders(PRESETS[type]);
+      editedCanvas.style.filter = type === 'mono' ? 'grayscale(100%)' : 'none';
       renderImage();
     }
 
-    function setSliders(e, c, w, d, s) {
-      document.getElementById('exposure').value = e;
-      document.getElementById('contrast').value = c;
-      document.getElementById('warmth').value = w;
-      document.getElementById('denoise').value = d;
-      document.getElementById('sharpen').value = s;
+    function setAllSliders(values) {
+      for (const id of SLIDER_IDS) document.getElementById(id).value = values?.[id] ?? 0;
     }
 
     function resetAdjustments() {
-      setSliders(0, 0, 0, 0, 0);
-      ['highlights', 'shadows', 'saturation'].forEach(id => document.getElementById(id).value = 0);
+      setAllSliders(null);
+      markPreset(null);
       editedCanvas.style.filter = 'none';
       resetZoom();
       if (sourceImage) {
+        workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
         workCtx.drawImage(sourceImage, 0, 0);
-        undoStack = [];
-        saveUndoState();
-        renderImage();
+        syncPreview();
+        clearUndo();
+        workDirty = false;
       }
+      renderImage();
     }
 
-    function exportPhoto() {
+    let exporting = false;
+    async function exportPhoto() {
       if (!sourceImage) {
-        alert("Primero sube un archivo RAW o fotografía, o haz clic en 'Probar con retrato'.");
+        notify("Primero sube un archivo RAW o fotografía, o haz clic en 'Probar con retrato'.", 'error');
         return;
       }
+      if (exporting) return;
 
       const factor = parseInt(document.getElementById('upscaleFactor').value, 10);
-      if (editedCanvas.width * editedCanvas.height * factor * factor > MAX_EXPORT_PIXELS) {
-        alert('La salida supera 48 megapíxeles. Elige una escala menor.');
+      const fullW = workCanvas.width;
+      const fullH = workCanvas.height;
+      if (fullW * fullH * factor * factor > MAX_EXPORT_PIXELS) {
+        notify('La salida supera 48 megapíxeles. Elige una escala menor.', 'error');
         return;
       }
       const format = document.getElementById('exportFormat').value;
-      const exportCanvas = document.createElement('canvas');
-      exportCanvas.width = editedCanvas.width * factor;
-      exportCanvas.height = editedCanvas.height * factor;
 
-      const eCtx = exportCanvas.getContext('2d');
-      if (format === 'image/jpeg') {
-        eCtx.fillStyle = '#ffffff';
-        eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
-      }
-      eCtx.imageSmoothingEnabled = true;
-      eCtx.imageSmoothingQuality = 'high';
-      if (editedCanvas.style.filter === 'grayscale(100%)') {
-        eCtx.filter = 'grayscale(100%)';
-      }
-      eCtx.drawImage(editedCanvas, 0, 0, exportCanvas.width, exportCanvas.height);
+      exporting = true;
+      showLoader(true, 'Preparando tu foto…', `Aplicando los ajustes a ${fullW * factor} × ${fullH * factor} px`);
+      // Let the loader paint before the heavy full-resolution render.
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-      exportCanvas.toBlob((blob) => {
-        if (!blob) { alert('No se pudo generar el archivo.'); return; }
+      try {
+        const fullCanvas = document.createElement('canvas');
+        fullCanvas.width = fullW;
+        fullCanvas.height = fullH;
+        renderAdjusted(fullCanvas.getContext('2d', { willReadFrequently: true }), workCanvas, fullW, fullH, readAdjustments(), 1, true);
+
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = fullW * factor;
+        exportCanvas.height = fullH * factor;
+        const eCtx = exportCanvas.getContext('2d');
+        if (format === 'image/jpeg') {
+          eCtx.fillStyle = '#ffffff';
+          eCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+        }
+        eCtx.imageSmoothingEnabled = true;
+        eCtx.imageSmoothingQuality = 'high';
+        if (editedCanvas.style.filter === 'grayscale(100%)') eCtx.filter = 'grayscale(100%)';
+        eCtx.drawImage(fullCanvas, 0, 0, exportCanvas.width, exportCanvas.height);
+        fullCanvas.width = fullCanvas.height = 0; // free memory early
+
+        const blob = await new Promise(resolve => exportCanvas.toBlob(resolve, format, 0.92));
+        exportCanvas.width = exportCanvas.height = 0;
+        if (!blob) throw new Error('blob');
         const link = document.createElement('a');
         link.download = `${currentFileName}_CrazyFotos_${factor}x.${format === 'image/jpeg' ? 'jpg' : 'png'}`;
         link.href = URL.createObjectURL(blob);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      }, format, 0.92);
+        notify('Foto lista. Revisa tus descargas.', 'success');
+      } catch (err) {
+        notify('No se pudo generar el archivo. Prueba con una escala menor o en otro navegador.', 'error');
+      } finally {
+        showLoader(false);
+        exporting = false;
+      }
+    }
+
+    /* In-page notices (replace the browser's alert() pop-ups). */
+    function notify(message, type = 'info') {
+      const region = document.getElementById('noticeRegion');
+      if (!region) return;
+      const item = document.createElement('div');
+      item.className = `notice notice-${type}`;
+      const text = document.createElement('span');
+      text.textContent = message;
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'notice-close';
+      close.setAttribute('aria-label', 'Cerrar aviso');
+      close.textContent = '×';
+      const dismiss = () => {
+        item.classList.add('leaving');
+        setTimeout(() => item.remove(), 200);
+      };
+      close.addEventListener('click', dismiss);
+      item.append(text, close);
+      region.append(item);
+      while (region.children.length > 3) region.firstElementChild.remove();
+      setTimeout(dismiss, type === 'error' ? 8000 : 4500);
     }
 
     let isSliding = false;
@@ -1076,8 +1231,8 @@ async function saveProject() {
   saveProjectButton.disabled = true;
   projectMessage('Guardando el proyecto en este dispositivo…');
   try {
-    const original = await canvasBlob(originalCanvas);
-    const retouched = undoStack.length > 1;
+    const original = await canvasBlob(fullResolutionOriginal());
+    const retouched = workDirty;
     const work = retouched ? await canvasBlob(workCanvas) : null;
     const id = activeProjectId || (crypto.randomUUID?.() || `${Date.now()}-${Math.random()}`);
     const name = document.getElementById('fileNameBadge').textContent || currentFileName;
@@ -1103,6 +1258,15 @@ async function saveProject() {
   finally { saveProjectButton.disabled = false; }
 }
 
+// The visible "original" canvas is a preview; projects keep the photo at full resolution.
+function fullResolutionOriginal() {
+  const canvas = document.createElement("canvas");
+  canvas.width = workCanvas.width;
+  canvas.height = workCanvas.height;
+  canvas.getContext("2d").drawImage(sourceImage, 0, 0);
+  return canvas;
+}
+
 function imageFromBlob(blob) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
@@ -1126,9 +1290,11 @@ async function restoreProject(id) {
     if (retouched) {
       workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
       workCtx.drawImage(retouched, 0, 0);
-      saveUndoState();
+      syncPreview();
+      workDirty = true;
     }
     for (const key of PROJECT_SLIDERS) document.getElementById(key).value = record.sliders?.[key] ?? 0;
+    markPreset(null);
     editedCanvas.style.filter = record.monochrome ? 'grayscale(100%)' : 'none';
     currentFileName = record.fileName;
     document.getElementById('fileNameBadge').textContent = record.name;
@@ -1158,3 +1324,4 @@ refreshProjects().catch(error => projectMessage(projectError(error), true));
 // Initial tool state: "Comparar" active and the brush reticle sized to match the slider.
 updateBrushSize(brushSizePx);
 setActiveTool('compare', document.getElementById('toolCompare'));
+updateUndoButton();
