@@ -10,9 +10,9 @@
   // ── Configuration (public values; safe in the browser) ─────────────────────
   // From Google Cloud Console, project "crazyfotos-studio" (see GOOGLE_DRIVE.md).
   // While any is empty, the Drive button stays hidden and only local folders are offered.
-  const GOOGLE_CLIENT_ID = '';   // OAuth client ID, e.g. 1234-abc.apps.googleusercontent.com
-  const GOOGLE_API_KEY = '';     // API key restricted to this site and the Picker API
-  const GOOGLE_APP_ID = '';      // Cloud project number (digits only)
+  const GOOGLE_CLIENT_ID = '727099575011-r08380i8902gsuktj6q623vrs2kn0l1g.apps.googleusercontent.com';   // OAuth client ID, e.g. 1234-abc.apps.googleusercontent.com
+  const GOOGLE_API_KEY = 'AIzaSyAuwY691oRGKYyrmS_nkLc3tdjmID5RHeE';     // API key restricted to this site and the Picker API
+  const GOOGLE_APP_ID = '727099575011';      // Cloud project number (digits only)
 
   // Full Drive access is needed to list a folder the user points to (also by link) and to
   // create the subfolder inside it. Google shows the user exactly this before they accept.
