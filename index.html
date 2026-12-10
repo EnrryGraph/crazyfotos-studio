@@ -69,20 +69,90 @@
         <span class="brand-name">Crazy<span>Fotos</span></span>
       </a>
       <nav>
+        <a href="#carpeta">Mejorar carpeta</a>
         <a href="#estudio">Editor de fotos</a>
         <a href="#novedades" class="lr-badge-nav">
           <span class="lr-icon-mini">v2.6</span>
           Novedades
         </a>
         <a href="#galeria">Muestras</a>
-        <button class="btn-pill btn-red" data-cf-handler-0="">Subir RAW / Foto</button>
+        <button type="button" class="btn-pill btn-red" id="headerPickFolder">Elegir carpeta</button>
       </nav>
     </header>
 
+    <section class="hero hero-batch" id="carpeta">
+        <!-- Batch: pick a folder, see its photos, choose a brand style, save to a subfolder -->
+        <section class="batch-panel" id="batchPanel" aria-labelledby="batchTitle">
+          <div class="batch-head">
+            <div class="batch-intro">
+              <span class="eyebrow-pill">CrazyFotos Studio · Carpeta completa</span>
+              <h1 id="batchTitle">Mejora todas las fotos de una <span class="accent-word">carpeta</span>.</h1>
+              <p>Elige una carpeta (también la de Google Drive en tu PC). Verás sus fotos en crudo, eliges el estilo y se guardan mejoradas en la subcarpeta <strong>«Fotos mejoradas - CrazyFotos»</strong>. Solo se leen fotos JPG, PNG, WebP y RAW; videos, audio y otros archivos se ignoran. Tus originales no se tocan.</p>
+            </div>
+            <div class="batch-pick">
+              <button type="button" class="btn-pill btn-red" id="batchPickFolder">Elegir carpeta</button>
+              <input type="file" id="batchFolderInput" webkitdirectory multiple hidden>
+              <p class="batch-summary" id="batchSummary" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+
+          <div class="batch-body" id="batchBody" hidden>
+            <div class="batch-photos">
+              <div class="batch-photos-head">
+                <span id="batchCount"></span>
+                <button type="button" class="batch-link" id="batchToggleAll">Quitar todas</button>
+              </div>
+              <ul class="batch-grid" id="batchGrid" aria-label="Fotos de la carpeta"></ul>
+            </div>
+
+            <aside class="batch-side" aria-label="Estilo y guardado">
+              <fieldset class="batch-styles">
+                <legend>Estilo de edición</legend>
+                <label class="batch-style">
+                  <input type="radio" name="batchStyle" value="oppein" checked>
+                  <span class="batch-style-swatch is-oppein" aria-hidden="true"></span>
+                  <span><strong>Oppein</strong><small>Cálido · Hogar · Moderno</small></span>
+                </label>
+                <label class="batch-style">
+                  <input type="radio" name="batchStyle" value="alhaja">
+                  <span class="batch-style-swatch is-alhaja" aria-hidden="true"></span>
+                  <span><strong>Alhaja Home</strong><small>Frío · Luminoso · Moderno</small></span>
+                </label>
+              </fieldset>
+
+              <figure class="batch-preview">
+                <div class="batch-preview-media">
+                  <canvas id="batchPreview" aria-label="Vista previa con el estilo elegido"></canvas>
+                  <span class="batch-preview-tag" id="batchPreviewTag">Con estilo</span>
+                </div>
+                <figcaption>
+                  <span id="batchPreviewName"></span>
+                  <button type="button" class="batch-link" id="batchHoldOriginal">Mantén pulsado para ver el original</button>
+                </figcaption>
+              </figure>
+
+              <label class="batch-format">Formato
+                <select id="batchFormat" class="upscale-select">
+                  <option value="image/jpeg">JPEG (calidad 92%)</option>
+                  <option value="image/png">PNG sin pérdida</option>
+                </select>
+              </label>
+              <button type="button" class="btn-pill btn-red batch-run" id="batchRun">Mejorar fotos</button>
+              <button type="button" class="btn-pill btn-subtle batch-run" id="batchEditOne">Editar esta foto a mano</button>
+              <div class="batch-progress" id="batchProgress" hidden>
+                <div class="batch-progress-bar"><span id="batchProgressFill"></span></div>
+                <p id="batchProgressText" role="status" aria-live="polite"></p>
+              </div>
+              <p class="batch-dest" id="batchDest"></p>
+            </aside>
+          </div>
+        </section>
+    </section>
+
     <section class="hero" id="estudio">
-      <div class="eyebrow-pill">CrazyFotos Studio · Web & Móvil · RAW, JPG, PNG y WebP</div>
+      <div class="eyebrow-pill">Editor de fotos · Web & Móvil · RAW, JPG, PNG y WebP</div>
       <div class="hero-header">
-        <h1>Edita tus <span class="accent-word">fotos</span>, haz zoom y retoca con precisión.</h1>
+        <h2 class="hero-title">Edita una foto, haz zoom y retoca con precisión.</h2>
         <p class="hero-sub">          Edita JPG, PNG y WebP localmente. Algunos RAW permiten extraer su vista previa integrada; esa vista previa no equivale a un revelado del sensor.
         </p>
       </div>
@@ -328,73 +398,6 @@
           </button>
         </div>
       </div>
-
-      <!-- Batch: pick a folder, see its photos, choose a brand style, save to a subfolder -->
-      <section class="batch-panel" id="batchPanel" aria-labelledby="batchTitle">
-        <div class="batch-head">
-          <div class="batch-intro">
-            <span class="eyebrow-pill">Carpeta completa</span>
-            <h2 id="batchTitle">Mejora todas las fotos de una carpeta.</h2>
-            <p>Elige una carpeta (también la de Google Drive en tu PC). Verás sus fotos en crudo, eliges el estilo y se guardan mejoradas en la subcarpeta <strong>«Fotos mejoradas - CrazyFotos»</strong>. Solo se leen fotos JPG, PNG, WebP y RAW; videos, audio y otros archivos se ignoran. Tus originales no se tocan.</p>
-          </div>
-          <div class="batch-pick">
-            <button type="button" class="btn-pill btn-red" id="batchPickFolder">Elegir carpeta</button>
-            <input type="file" id="batchFolderInput" webkitdirectory multiple hidden>
-            <p class="batch-summary" id="batchSummary" role="status" aria-live="polite"></p>
-          </div>
-        </div>
-
-        <div class="batch-body" id="batchBody" hidden>
-          <div class="batch-photos">
-            <div class="batch-photos-head">
-              <span id="batchCount"></span>
-              <button type="button" class="batch-link" id="batchToggleAll">Quitar todas</button>
-            </div>
-            <ul class="batch-grid" id="batchGrid" aria-label="Fotos de la carpeta"></ul>
-          </div>
-
-          <aside class="batch-side" aria-label="Estilo y guardado">
-            <fieldset class="batch-styles">
-              <legend>Estilo de edición</legend>
-              <label class="batch-style">
-                <input type="radio" name="batchStyle" value="oppein" checked>
-                <span class="batch-style-swatch is-oppein" aria-hidden="true"></span>
-                <span><strong>Oppein</strong><small>Cálido · Hogar · Moderno</small></span>
-              </label>
-              <label class="batch-style">
-                <input type="radio" name="batchStyle" value="alhaja">
-                <span class="batch-style-swatch is-alhaja" aria-hidden="true"></span>
-                <span><strong>Alhaja Home</strong><small>Frío · Luminoso · Moderno</small></span>
-              </label>
-            </fieldset>
-
-            <figure class="batch-preview">
-              <div class="batch-preview-media">
-                <canvas id="batchPreview" aria-label="Vista previa con el estilo elegido"></canvas>
-                <span class="batch-preview-tag" id="batchPreviewTag">Con estilo</span>
-              </div>
-              <figcaption>
-                <span id="batchPreviewName"></span>
-                <button type="button" class="batch-link" id="batchHoldOriginal">Mantén pulsado para ver el original</button>
-              </figcaption>
-            </figure>
-
-            <label class="batch-format">Formato
-              <select id="batchFormat" class="upscale-select">
-                <option value="image/jpeg">JPEG (calidad 92%)</option>
-                <option value="image/png">PNG sin pérdida</option>
-              </select>
-            </label>
-            <button type="button" class="btn-pill btn-red batch-run" id="batchRun">Mejorar fotos</button>
-            <button type="button" class="btn-pill btn-subtle batch-run" id="batchEditOne">Editar esta foto a mano</button>
-            <div class="batch-progress" id="batchProgress" hidden>
-              <div class="batch-progress-bar"><span id="batchProgressFill"></span></div>
-              <p id="batchProgressText" role="status" aria-live="polite"></p>
-            </div>
-            <p class="batch-dest" id="batchDest"></p>
-          </aside>
-        </div>
-      </section>
 
       <section class="drive-panel" id="drivePanel" aria-labelledby="driveTitle" hidden>
         <div class="drive-intro">

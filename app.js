@@ -1229,7 +1229,7 @@ const fileInput = document.getElementById('fileInput');
     window.addEventListener('resize', () => {
       if (sourceImage) setComparePosition(Number(splitHandle.getAttribute('aria-valuenow')));
     });
-document.querySelector('[data-cf-handler-0]').addEventListener('click', function(event) { document.getElementById('fileInput').click() });
+document.querySelector('[data-cf-handler-0]')?.addEventListener('click', function(event) { document.getElementById('fileInput').click() });
 document.querySelector('[data-cf-handler-1]').addEventListener('click', function(event) { setActiveTool('compare', this) });
 document.querySelector('[data-cf-handler-2]').addEventListener('click', function(event) { setActiveTool('heal', this) });
 document.querySelector('[data-cf-handler-3]').addEventListener('click', function(event) { setActiveTool('redeye', this) });

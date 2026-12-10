@@ -1403,3 +1403,11 @@
       .batch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: 460px; }
       .batch-pick .btn-pill { width: 100%; }
     }
+
+    /* Carpeta completa como sección principal */
+    .hero-batch { padding-bottom: 8px; }
+    .hero-batch .batch-panel { margin-top: 0; }
+    .batch-intro h1 { font-size: clamp(32px, 4.4vw, 54px); margin: 16px 0 14px; max-width: 14ch; }
+    .batch-pick .btn-pill { min-width: 220px; padding-top: 14px; padding-bottom: 14px; font-size: 15px; }
+    .hero-title { font-size: clamp(26px, 3.4vw, 42px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.08; max-width: 700px; }
+    @media (max-width: 640px) { .batch-intro h1 { max-width: none; } }

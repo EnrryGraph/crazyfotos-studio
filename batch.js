@@ -498,3 +498,9 @@
     }
   }
 })();
+
+// Header "Elegir carpeta" button: same action as the main one.
+document.getElementById('headerPickFolder')?.addEventListener('click', () => {
+  document.getElementById('carpeta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.getElementById('batchPickFolder')?.click();
+});
