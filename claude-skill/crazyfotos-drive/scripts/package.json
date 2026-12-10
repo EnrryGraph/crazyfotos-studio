@@ -1,0 +1,1 @@
+{ "name": "crazyfotos-drive-scripts", "private": true, "type": "commonjs", "dependencies": { "sharp": "^0.34.0" } }
