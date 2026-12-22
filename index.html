@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CrazyFotos Studio — Editor de fotos y vista previa RAW</title>
+  <title>Crazy Pics — Edita y mejora tus fotos en el navegador</title>
   <meta name="description" content="Edita JPG, PNG y WebP en tu navegador. Abre la vista previa integrada de algunos archivos RAW compatibles; ajusta luz y color con zoom y retoque local." />
   <link rel="canonical" href="https://crazyfotos-studio.vercel.app/" />
   <meta name="theme-color" content="#0a0a0b" />
@@ -12,22 +12,24 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="CrazyFotos Studio" />
+  <meta property="og:site_name" content="Crazy Pics" />
   <meta property="og:locale" content="es_ES" />
   <meta property="og:url" content="https://crazyfotos-studio.vercel.app/" />
-  <meta property="og:title" content="CrazyFotos Studio — Editor de fotos y vista previa RAW" />
+  <meta property="og:title" content="Crazy Pics — Edita y mejora tus fotos en el navegador" />
   <meta property="og:description" content="Edita y retoca tus fotos en el navegador: luz, color, manchas y ojos rojos. JPG, PNG, WebP y RAW, en web y móvil. Tus fotos no salen de tu dispositivo." />
   <meta property="og:image" content="https://crazyfotos-studio.vercel.app/og-image.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Logo de CrazyFotos Studio: un cerebro con un lente de cámara" />
+  <meta property="og:image:alt" content="Logo de Crazy Pics: un cerebro con un lente de cámara" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="CrazyFotos Studio — Editor de fotos y vista previa RAW" />
+  <meta name="twitter:title" content="Crazy Pics — Edita y mejora tus fotos en el navegador" />
   <meta name="twitter:description" content="Edita y retoca tus fotos en el navegador. JPG, PNG, WebP y RAW, en web y móvil." />
   <meta name="twitter:image" content="https://crazyfotos-studio.vercel.app/og-image.jpg" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/landing.css" />
 </head>
 <body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
   <div class="brush-cursor" id="brushCursor"></div>
   <div class="notice-region" id="noticeRegion" role="status" aria-live="polite"></div>
@@ -70,32 +72,137 @@
     <button type="button" class="style-chooser-skip" id="styleChooserSkip">Mantener la foto original y editar</button>
   </dialog>
 
-  <div class="container">
-    <header>
-      <a href="#" class="brand">
-        <img class="brand-logo" src="/icons/icon-192.png" alt="" width="28" height="28" />
-        <span class="brand-name">Crazy<span>Fotos</span></span>
-      </a>
-      <nav>
-        <a href="#carpeta">Mejorar fotos</a>
-        <a href="#estudio">Editor de fotos</a>
-        <a href="#novedades" class="lr-badge-nav">
-          <span class="lr-icon-mini">v3.2</span>
-          Novedades
+  <div class="site-head">
+    <div class="container">
+      <header>
+        <a href="#" class="brand" aria-label="Crazy Pics, inicio">
+          <img class="brand-logo" src="/icons/icon-192.png" alt="" width="34" height="34" />
+          <span class="brand-name">Crazy <span>Pics</span></span>
         </a>
-        <a href="#galeria">Muestras</a>
-        <button type="button" class="btn-pill btn-red" id="headerPickFolder">Elegir fotos</button>
-      </nav>
-    </header>
+        <nav aria-label="Principal">
+          <a href="#aprende">Cómo funciona</a>
+          <a href="#carpeta">Varias fotos</a>
+          <a href="#estudio">Editor</a>
+          <a href="#ayuda">Ayuda</a>
+        </nav>
+      </header>
+    </div>
+  </div>
+
+  <main class="container" id="contenido">
+    <section class="intro" aria-labelledby="introTitle">
+      <h1 id="introTitle">Tus fotos, listas para publicar</h1>
+      <p class="intro-sub">Mejora la luz y el color, recorta para redes y descarga. Todo desde el navegador, sin instalar nada.</p>
+      <div class="intro-actions">
+        <button type="button" class="btn-pill btn-red" data-open-photo>Editar una foto</button>
+        <button type="button" class="btn-pill btn-subtle" data-go="carpeta">Mejorar varias fotos</button>
+      </div>
+
+      <div class="flow-options" role="group" aria-label="Qué puedes hacer">
+          <button type="button" class="flow-option" aria-pressed="true">Estilo Libre</button>
+          <button type="button" class="flow-option" aria-pressed="false">Oppein</button>
+          <button type="button" class="flow-option" aria-pressed="false">Alhaja Home</button>
+          <button type="button" class="flow-option" aria-pressed="false">Formatos para redes</button>
+          <button type="button" class="flow-option" aria-pressed="false">Enderezar</button>
+          <button type="button" class="flow-option" aria-pressed="false">Quitar manchas</button>
+          <button type="button" class="flow-option" aria-pressed="false">Varias a la vez</button>
+      </div>
+      <div class="flow" id="flow">
+          <div class="flow-card" data-pos="0" data-style="libre">
+            <img src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="Carretera hacia un cañón, antes y después de Estilo Libre" decoding="async" crossorigin="anonymous" />
+            <canvas class="flow-after" aria-hidden="true"></canvas>
+            <input class="flow-split" type="range" min="0" max="100" value="50" aria-label="Comparar antes y después" />
+            <span class="flow-line"></span><span class="flow-tag is-before">Antes</span><span class="flow-tag is-after">Después</span>
+            <button type="button" class="flow-go" aria-label="Ver Estilo Libre"></button>
+          </div>
+          <div class="flow-card" data-pos="1" data-style="oppein">
+            <img src="/brands/oppein-cocina-card.webp" alt="Cocina moderna, antes y después del estilo Oppein" decoding="async" />
+            <canvas class="flow-after" aria-hidden="true"></canvas>
+            <input class="flow-split" type="range" min="0" max="100" value="50" aria-label="Comparar antes y después" />
+            <span class="flow-line"></span><span class="flow-tag is-before">Antes</span><span class="flow-tag is-after">Después</span>
+            <button type="button" class="flow-go" aria-label="Ver Oppein"></button>
+          </div>
+          <div class="flow-card" data-pos="2" data-style="alhaja">
+            <img src="/brands/alhaja-showroom-card.webp" alt="Persona en una sala de exposición, antes y después del estilo Alhaja Home" decoding="async" />
+            <canvas class="flow-after" aria-hidden="true"></canvas>
+            <input class="flow-split" type="range" min="0" max="100" value="50" aria-label="Comparar antes y después" />
+            <span class="flow-line"></span><span class="flow-tag is-before">Antes</span><span class="flow-tag is-after">Después</span>
+            <button type="button" class="flow-go" aria-label="Ver Alhaja Home"></button>
+          </div>
+          <div class="flow-card" data-pos="3">
+            <img src="https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="Desierto con los marcos 9:16 y 16:9 encima" decoding="async" crossorigin="anonymous" />
+            <span class="flow-frame is-169"><b>16:9</b></span><span class="flow-frame is-916"><b>9:16</b></span>
+            <button type="button" class="flow-go" aria-label="Ver Formatos para redes"></button>
+          </div>
+          <div class="flow-card" data-pos="-3">
+            <span class="flow-tilt"><img src="https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="Paisaje torcido y el mismo paisaje enderezado" decoding="async" crossorigin="anonymous" /></span>
+            <img class="flow-after" src="https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="" decoding="async" crossorigin="anonymous" />
+            <input class="flow-split" type="range" min="0" max="100" value="50" aria-label="Comparar antes y después" />
+            <span class="flow-line"></span><span class="flow-tag is-before">Antes</span><span class="flow-tag is-after">Después</span>
+            <button type="button" class="flow-go" aria-label="Ver Enderezar"></button>
+          </div>
+          <div class="flow-card" data-pos="-2">
+            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;w=720&amp;q=78" alt="Retrato con el pincel de retoque sobre la piel" decoding="async" crossorigin="anonymous" />
+            <span class="flow-brush"></span>
+            <button type="button" class="flow-go" aria-label="Ver Quitar manchas"></button>
+          </div>
+          <div class="flow-card" data-pos="-1">
+            <span class="flow-grid"><span><img src="/brands/oppein-bano-card.webp" alt="Cuatro fotos marcadas para mejorar a la vez" decoding="async" /></span><span><img src="/brands/alhaja-muestras-card.webp" alt="" decoding="async" /></span><span><img src="/brands/alhaja-showroom-card.webp" alt="" decoding="async" /></span><span><img src="/brands/oppein-cocina-card.webp" alt="" decoding="async" /></span></span>
+            <button type="button" class="flow-go" aria-label="Ver Varias a la vez"></button>
+          </div>
+      </div>
+      <div class="flow-foot">
+        <button type="button" class="flow-arrow" id="flowPrev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+        <div class="flow-text" aria-live="polite">
+          <h2 id="flowTitle">Color de cine que se adapta a cada foto</h2>
+          <p id="flowText">Mide la luz de tu foto y ajusta el contraste y el color. Mueve la línea para comparar.</p>
+          <button type="button" class="flow-try" id="flowTry">Probar Estilo Libre</button>
+        </div>
+        <button type="button" class="flow-arrow" id="flowNext" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </section>
+
+    <section class="learn" id="aprende" aria-labelledby="learnTitle">
+      <h2 class="block-title" id="learnTitle">Aprende en tres pasos</h2>
+      <p class="block-sub">Elige lo que quieres hacer y sigue los pasos.</p>
+      <div class="learn-tabs" role="tablist" aria-label="Qué quieres hacer">
+        <button type="button" class="learn-tab" role="tab" id="tabOne" aria-controls="learnOne" aria-selected="true">Una foto</button>
+        <button type="button" class="learn-tab" role="tab" id="tabMany" aria-controls="learnMany" aria-selected="false" tabindex="-1">Varias fotos</button>
+        <button type="button" class="learn-tab" role="tab" id="tabSocial" aria-controls="learnSocial" aria-selected="false" tabindex="-1">Para redes</button>
+      </div>
+        <div class="learn-panel" id="learnOne" role="tabpanel" aria-labelledby="tabOne">
+          <ol class="learn-steps">
+            <li><b>1</b><h3>Sube tu foto</h3><p>Desde el ordenador o el teléfono. Acepta JPG, PNG, WebP y muchos archivos RAW.</p></li>
+            <li><b>2</b><h3>Elige un estilo</h3><p>Verás tu foto con los tres estilos a la vez. Después puedes afinar la luz y el color.</p></li>
+            <li><b>3</b><h3>Descárgala</h3><p>Elige el formato y decide si quieres comprimirla o guardarla con toda su calidad.</p></li>
+          </ol>
+          <button type="button" class="btn-pill btn-red" data-open-photo>Subir una foto</button>
+        </div>
+        <div class="learn-panel" id="learnMany" role="tabpanel" aria-labelledby="tabMany" hidden>
+          <ol class="learn-steps">
+            <li><b>1</b><h3>Elige las fotos</h3><p>Márcalas en Google Drive o abre una carpeta de tu ordenador.</p></li>
+            <li><b>2</b><h3>Elige el estilo</h3><p>El mismo para todas. Con «Filtradas» quitas las borrosas, las quemadas y las repetidas.</p></li>
+            <li><b>3</b><h3>Guárdalas</h3><p>Las copias van a una carpeta nueva. Tus fotos originales no se tocan.</p></li>
+          </ol>
+          <button type="button" class="btn-pill btn-red" data-go="carpeta">Ir a varias fotos</button>
+        </div>
+        <div class="learn-panel" id="learnSocial" role="tabpanel" aria-labelledby="tabSocial" hidden>
+          <ol class="learn-steps">
+            <li><b>1</b><h3>Pulsa «Recortar»</h3><p>Está en la barra de arriba del editor, junto a «Mover».</p></li>
+            <li><b>2</b><h3>Elige el formato</h3><p>9:16 para Reels y TikTok, 16:9 para YouTube, 4:5 para Instagram. Arrastra el marco para encuadrar.</p></li>
+            <li><b>3</b><h3>Aplica y descarga</h3><p>Pulsa «Aplicar recorte» y descarga. Con «Deshacer» vuelves a la foto completa.</p></li>
+          </ol>
+          <button type="button" class="btn-pill btn-red" id="learnFormats">Abrir los formatos</button>
+        </div>
+    </section>
 
     <section class="hero hero-batch" id="carpeta">
         <!-- Batch: pick a folder, see its photos, choose a brand style, save to a subfolder -->
         <section class="batch-panel" id="batchPanel" aria-labelledby="batchTitle">
           <div class="batch-head">
             <div class="batch-intro">
-              <span class="eyebrow-pill">CrazyFotos Studio · Varias fotos a la vez</span>
-              <h1 id="batchTitle">Mejora todas tus fotos a la <span class="accent-word">vez</span>.</h1>
-              <p>Marca tus fotos en Google Drive o elige una carpeta de tu ordenador. Las verás en crudo, eliges el estilo y se guardan mejoradas en la carpeta <strong>«Fotos mejoradas - CrazyFotos»</strong>. Solo se leen fotos JPG, PNG, WebP y RAW; videos, audio y otros archivos se ignoran. Tus originales no se tocan.</p>
+              <h2 id="batchTitle">Mejora varias fotos a la vez</h2>
+              <p>Elige fotos de Google Drive o una carpeta de tu ordenador. Las copias mejoradas se guardan en <strong>«Fotos mejoradas - Crazy Pics»</strong> y tus originales no se tocan.</p>
             </div>
             <div class="batch-pick">
               <div class="batch-pick-buttons">
@@ -202,11 +309,9 @@
     </section>
 
     <section class="hero" id="estudio">
-      <div class="eyebrow-pill">Editor de fotos · Web & Móvil · RAW, JPG, PNG y WebP</div>
       <div class="hero-header">
-        <h2 class="hero-title">Edita una foto, haz zoom y retoca con precisión.</h2>
-        <p class="hero-sub">          Edita JPG, PNG y WebP localmente. Algunos RAW permiten extraer su vista previa integrada; esa vista previa no equivale a un revelado del sensor.
-        </p>
+        <h2 class="hero-title">Edita una foto a tu gusto</h2>
+        <p class="hero-sub">Abre tu foto, elige un estilo y afina con los controles. De los archivos RAW se usa la vista previa que guarda la cámara.</p>
       </div>
 
       <!-- Interactive RAW & Retouch Processor -->
@@ -477,7 +582,6 @@
       <!-- Styles: Oppein (warm) / Alhaja Home (cool) / Estilo Libre (cinematic, adaptive) -->
       <div class="brand-styles" aria-labelledby="brandStylesTitle">
         <div class="brand-styles-intro">
-          <span class="eyebrow-pill">Estilos de edición</span>
           <h2 id="brandStylesTitle">Dale a tu foto un estilo profesional.</h2>
           <p>Elige una opción y se aplica a la foto que tengas abierta. Si todavía no has subido ninguna, la verás sobre una foto de ejemplo. Después puedes afinarla con los controles.</p>
         </div>
@@ -527,102 +631,37 @@
       </div>
     </section>
 
-    <!-- New Updates & Lightweight Architecture Section -->
-    <section class="lr-section" id="novedades">
-      <div class="lr-card">
-        <div>
-          <div class="lr-header-tag">
-            <div class="lr-tile">Actualización v2.3</div>
-            <span class="eyebrow-neutral" style="margin-bottom: 0;">Experiencia unificada Web & Móvil</span>
-          </div>
-          <h2>Misma potencia en escritorio y teléfono, con gestos multitáctiles.</h2>
-          <p>
-            Esta actualización adapta todo el estudio a pantallas táctiles y móviles: pellizca con dos dedos para hacer zoom hasta 400%, desliza con dos dedos para encuadrar y retoca manchas con pincel o círculo usando el dedo o el ratón.
-          </p>
-          <div class="lr-actions">
-            <button class="btn-pill btn-red" data-cf-handler-31="">Abrir archivo RAW o foto</button>
-          </div>
-        </div>
-
-        <div class="lr-workflow-box">
-          <div class="lr-step">
-            <div class="lr-step-num">1</div>
-            <div>
-              <h4>Gestos multitáctiles (Pinch-to-Zoom y Paneo)</h4>
-              <span>Pellizca con dos dedos para acercar o alejar y arrastra con dos dedos en cualquier herramienta.</span>
-            </div>
-          </div>
-          <div class="lr-step">
-            <div class="lr-step-num">2</div>
-            <div>
-              <h4>Pincel continuo y Círculo puntual táctiles (S / M / L)</h4>
-              <span>Barras desplazables con botones amplios de 40px para retocar cómodamente desde el teléfono.</span>
-            </div>
-          </div>
-          <div class="lr-step">
-            <div class="lr-step-num">3</div>
-            <div>
-              <h4>Interfaz ligera y adaptable (100dvh)</h4>
-              <span>Lienzo dinámico sin desbordamiento horizontal y procesamiento local sin subir archivos.</span>
-            </div>
-          </div>
-        </div>
+    <section class="help" id="ayuda" aria-labelledby="helpTitle">
+      <h2 class="block-title" id="helpTitle">Preguntas frecuentes</h2>
+      <div>
+        <details>
+          <summary>¿Mis fotos se suben a algún servidor?</summary>
+          <p>No. Se procesan en tu propio navegador. Si usas Google Drive, las copias mejoradas se guardan en tu Drive y en ningún otro sitio.</p>
+        </details>
+        <details>
+          <summary>¿Pierden calidad al descargarlas?</summary>
+          <p>PNG, TIFF y BMP no pierden nada. En JPG y WebP la compresión es opcional: si no la activas, se guardan con la calidad más alta.</p>
+        </details>
+        <details>
+          <summary>¿Puedo volver a la foto original?</summary>
+          <p>Sí. «Deshacer» quita el último retoque, giro o recorte, y «Restaurar» devuelve la foto como la abriste.</p>
+        </details>
+        <details>
+          <summary>¿Qué pasa con los archivos RAW?</summary>
+          <p>Se abre la vista previa que la cámara guarda dentro del archivo. En algunas cámaras es más pequeña que la foto completa.</p>
+        </details>
+        <details>
+          <summary>¿Funciona en el teléfono?</summary>
+          <p>Sí. Pellizca con dos dedos para acercar la foto y retoca con el dedo.</p>
+        </details>
       </div>
     </section>
+  </main>
 
-    <!-- Lightweight Gallery (Lazy loaded & compressed thumbnails) -->
-    <section class="gallery-section" id="galeria">
-      <div class="eyebrow-neutral">Haz clic en una toma de prueba para abrirla en el estudio</div>
-      <div class="gallery-top">
-        <h2>Galería de prueba</h2>
-      </div>
-
-      <div class="bento-grid">
-        <article class="photo-card span-8" data-cf-handler-32="">
-          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=800&q=75" alt="Desierto" />
-          <div class="photo-overlay">
-            <span>monolitos_01.jpg · 35mm</span>
-            <span class="tag-load">Abrir en estudio</span>
-          </div>
-        </article>
-
-        <article class="photo-card span-4" data-cf-handler-33="">
-          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=640&q=75" alt="Retrato" />
-          <div class="photo-overlay">
-            <span>retrato_piel_02.jpg · 85mm</span>
-            <span class="tag-load">Probar pincel</span>
-          </div>
-        </article>
-
-        <article class="photo-card span-4-row2" data-cf-handler-34="">
-          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&fit=crop&w=640&q=75" alt="Sahara" />
-          <div class="photo-overlay">
-            <span>sahara_luz_03.jpg · 85mm</span>
-            <span class="tag-load">Abrir en estudio</span>
-          </div>
-        </article>
-
-        <article class="photo-card span-4-row2" data-cf-handler-35="">
-          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=640&q=75" alt="Atardecer" />
-          <div class="photo-overlay">
-            <span>contraluz_nocturno_04.jpg · ISO 3200</span>
-            <span class="tag-load">Probar anti-ruido</span>
-          </div>
-        </article>
-
-        <article class="photo-card span-4-row2" data-cf-handler-36="">
-          <img loading="lazy" decoding="async" crossorigin="anonymous" src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=640&q=75" alt="Cañón" />
-          <div class="photo-overlay">
-            <span>canon_rojo_05.jpg · 24mm</span>
-            <span class="tag-load">Abrir en estudio</span>
-          </div>
-        </article>
-      </div>
-    </section>
-
+  <div class="container">
     <footer>
-      <span>© 2026 <strong style="color: var(--text-primary);">Crazy<span style="color: var(--brand-red);">Fotos</span></strong> — Revelador RAW & Editor de fotos local</span>
-      <span>Procesamiento en navegador · <a href="/privacidad.html">Política de privacidad</a></span>
+      <span>© 2026 <strong class="footer-name">Crazy <span>Pics</span></strong> · v4.0</span>
+      <a href="/privacidad.html">Política de privacidad</a>
     </footer>
   </div>
 
@@ -633,5 +672,6 @@
   <script src="/crop.js" defer></script>
   <script src="/drive.js" defer></script>
   <script src="/batch.js" defer></script>
+  <script src="/landing.js" defer></script>
 </body>
 </html>

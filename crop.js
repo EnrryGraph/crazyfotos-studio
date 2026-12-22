@@ -1,4 +1,4 @@
-// CrazyFotos Studio · Rotar y recortar
+// Crazy Pics · Rotar y recortar
 // Works on the full-resolution photo (original and retouched copy alike), so the comparison,
 // the styles and the download all follow. A 90° turn or a straight crop copies pixels as they
 // are; only «Enderezar» resamples. Every step can be undone with "Deshacer".

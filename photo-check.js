@@ -1,4 +1,4 @@
-// CrazyFotos Studio · Photo check
+// Crazy Pics · Photo check
 // Finds defects and repeated photos before an export. It runs in the browser on a reduced copy.
 // Two levels: "reject" (a clear defect: left out of the filtered export) and "warn" (worth a look:
 // stays in). When in doubt a photo is kept, and the user can always tick a rejected one again.

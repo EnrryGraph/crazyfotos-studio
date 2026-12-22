@@ -1,4 +1,4 @@
-// CrazyFotos Studio · Export formats and quality
+// Crazy Pics · Export formats and quality
 // Shared by "Descargar foto" (app.js) and the batch section (batch.js). Compression is optional:
 // unless the user turns it on, every format is written at the best quality it allows.
 // PNG, TIFF and BMP never lose quality, so the compression control is disabled for them.

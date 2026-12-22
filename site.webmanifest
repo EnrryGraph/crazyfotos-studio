@@ -1,6 +1,6 @@
 {
-  "name": "CrazyFotos Studio",
-  "short_name": "CrazyFotos",
+  "name": "Crazy Pics",
+  "short_name": "Crazy Pics",
   "description": "Edita y retoca tus fotos en el navegador. JPG, PNG, WebP y RAW.",
   "lang": "es",
   "start_url": "/",

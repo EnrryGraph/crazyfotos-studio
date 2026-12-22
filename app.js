@@ -17,7 +17,7 @@ const fileInput = document.getElementById('fileInput');
 
     let sourceImage = null; // the photo without retouches (rotated or cropped, if it was)
     let uploadedImage = null; // the photo exactly as it was opened, for "Restaurar"
-    let currentFileName = 'crazyfotos_revelado';
+    let currentFileName = 'crazypics_foto';
     let activeProjectId = null;
     let activeTool = 'compare'; // 'compare' | 'heal' | 'redeye' | 'pan' | 'crop'
     let healShape = 'brush'; // 'brush' | 'circle'
@@ -1234,7 +1234,7 @@ const fileInput = document.getElementById('fileInput');
       try {
         const blob = await renderEditorBlob(options, factor);
         const link = document.createElement('a');
-        link.download = `${currentFileName}_CrazyFotos_${factor}x.${options.ext}`;
+        link.download = `${currentFileName}_CrazyPics_${factor}x.${options.ext}`;
         link.href = URL.createObjectURL(blob);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
@@ -1323,12 +1323,6 @@ document.querySelector('[data-cf-handler-27]').addEventListener('input', functio
 document.querySelector('[data-cf-handler-28]').addEventListener('change', function(event) { updateResolutionLabel() });
 document.querySelector('[data-cf-handler-29]').addEventListener('click', function(event) { resetAdjustments() });
 document.querySelector('[data-cf-handler-30]').addEventListener('click', function(event) { exportPhoto() });
-document.querySelector('[data-cf-handler-31]').addEventListener('click', function(event) { document.getElementById('fileInput').click() });
-document.querySelector('[data-cf-handler-32]').addEventListener('click', function(event) { loadSamplePhoto('https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1100&q=80', 'monolitos_01.jpg', false) });
-document.querySelector('[data-cf-handler-33]').addEventListener('click', function(event) { loadSamplePhoto('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=80', 'retrato_piel_02.jpg', false) });
-document.querySelector('[data-cf-handler-34]').addEventListener('click', function(event) { loadSamplePhoto('https://images.unsplash.com/photo-1473580044384-7ba9967e16a0?auto=format&fit=crop&w=1000&q=80', 'sahara_luz_03.jpg', false) });
-document.querySelector('[data-cf-handler-35]').addEventListener('click', function(event) { loadSamplePhoto('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=80', 'contraluz_nocturno_04.jpg', false) });
-document.querySelector('[data-cf-handler-36]').addEventListener('click', function(event) { loadSamplePhoto('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1000&q=80', 'canon_rojo_05.jpg', false) });
 
 // Projects are stored only in this browser's IndexedDB. No image leaves the device.
 const PROJECT_DB = 'CrazyFotosStudio';
@@ -1353,7 +1347,7 @@ function openProjectDB() {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error('Cierra otras pestañas de CrazyFotos e inténtalo otra vez.'));
+    request.onblocked = () => reject(new Error('Cierra otras pestañas de Crazy Pics e inténtalo otra vez.'));
   });
 }
 

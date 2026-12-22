@@ -1,4 +1,4 @@
-// CrazyFotos Studio · «Estilo Libre»
+// Crazy Pics · «Estilo Libre»
 // A cinematic colour grade that adapts to each photo: it measures light, contrast and colour
 // cast, evens out the light, and then grades (deep teal shadows, warm natural skin, soft
 // highlights). It only changes light and colour: shapes, faces and texture are never touched.

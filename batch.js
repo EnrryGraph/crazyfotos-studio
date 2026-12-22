@@ -1,7 +1,7 @@
-// CrazyFotos Studio · Carpeta completa
+// Crazy Pics · Carpeta completa
 // Pick photos from Google Drive or a folder on the computer, see them as they are, choose the
 // Oppein, Alhaja Home or Estilo Libre style with a live preview, and save the improved copies to a
-// "Fotos mejoradas - CrazyFotos" folder (in the user's own Drive, or inside the local folder).
+// "Fotos mejoradas - Crazy Pics" folder (in the user's own Drive, or inside the local folder).
 // Everything runs in this browser. Only photos are read (JPG, PNG, WebP and RAW); videos, audio
 // and other files are listed as ignored and never opened.
 //
@@ -15,7 +15,7 @@
   const panel = $('batchPanel');
   if (!panel) return;
 
-  const OUTPUT_FOLDER = 'Fotos mejoradas - CrazyFotos';
+  const OUTPUT_FOLDER = 'Fotos mejoradas - Crazy Pics';
   const REPEATS_FOLDER = 'Repetidas';      // both inside OUTPUT_FOLDER
   const DEFECTS_FOLDER = 'Con defectos';
   const STANDARD_EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);
@@ -712,10 +712,3 @@
     }
   }
 })();
-
-// Header button: same action as the main one (Google Drive, or a local folder without it).
-document.getElementById('headerPickFolder')?.addEventListener('click', () => {
-  document.getElementById('carpeta')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const driveButton = document.getElementById('batchPickDrive');
-  (driveButton && !driveButton.hidden ? driveButton : document.getElementById('batchPickFolder'))?.click();
-});

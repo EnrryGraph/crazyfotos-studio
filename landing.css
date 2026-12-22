@@ -1,0 +1,146 @@
+/* Crazy Pics · Portada: cabecera, carrusel, guía y ayuda */
+html { scroll-padding-top: 84px; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.skip-link { position: absolute; left: 16px; top: -60px; z-index: 60; padding: 10px 16px; border-radius: 10px; background: #fff; color: #0a0a0b; font-weight: 600; }
+.skip-link:focus { top: 12px; }
+
+/* Header */
+.site-head { position: sticky; top: 0; z-index: 40; background: var(--bg); border-bottom: 1px solid var(--border); }
+.site-head header { padding: 14px 0; border: 0; flex-wrap: nowrap; }
+.site-head .brand { font-size: 21px; font-weight: 700; }
+.site-head .brand-logo { width: 34px; height: 34px; border-radius: 9px; box-shadow: none; }
+.site-head nav { gap: 26px; }
+.site-head nav a { padding: 8px 0; }
+
+/* Hero */
+.intro { padding: 40px 0 28px; text-align: center; overflow: hidden; }
+.intro h1 { max-width: none; font-size: clamp(36px, 5.4vw, 66px); font-weight: 700; letter-spacing: -0.045em; line-height: 1.02; text-wrap: balance; }
+.intro-sub { max-width: 54ch; margin: 16px auto 0; color: var(--text-secondary); font-size: 17px; line-height: 1.5; text-wrap: balance; }
+.intro-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.intro-actions .btn-pill, .learn .btn-pill { min-height: 48px; padding: 0 24px; font-size: 15px; }
+
+/* Option pills */
+.flow-options { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+.flow-option { min-height: 38px; padding: 0 16px; border: 1px solid #3a3a42; border-radius: var(--radius-pill); background: transparent; color: var(--text-primary); font: inherit; font-size: 13.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.flow-option:hover { border-color: #6a6a74; }
+.flow-option[aria-pressed="true"] { background: var(--brand-red); border-color: var(--brand-red); font-weight: 600; }
+
+/* Carousel: the photo in front is large, the others step back to the sides */
+.flow { --card-w: clamp(230px, 27vw, 330px); position: relative; height: calc(var(--card-w) * 1.25 + 24px); margin-top: 18px; }
+.flow-card { --step: 0; position: absolute; left: 50%; top: 12px; width: var(--card-w); aspect-ratio: 4 / 5; margin-left: calc(var(--card-w) / -2); border-radius: 18px; overflow: hidden; background: var(--surface-elevated); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s; }
+.flow-card[data-pos="0"] { transform: none; z-index: 5; }
+.flow-card[data-pos="-1"] { transform: translateX(-76%) scale(0.8); z-index: 4; }
+.flow-card[data-pos="1"] { transform: translateX(76%) scale(0.8); z-index: 4; }
+.flow-card[data-pos="-2"] { transform: translateX(-136%) scale(0.62); z-index: 3; }
+.flow-card[data-pos="2"] { transform: translateX(136%) scale(0.62); z-index: 3; }
+.flow-card[data-pos="-3"] { transform: translateX(-180%) scale(0.5); z-index: 2; opacity: 0; visibility: hidden; }
+.flow-card[data-pos="3"] { transform: translateX(180%) scale(0.5); z-index: 2; opacity: 0; visibility: hidden; }
+.flow-card > img, .flow-card > canvas, .flow-tilt, .flow-tilt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.flow-card::after { content: ""; position: absolute; inset: 0; background: #0a0a0b; opacity: 0.45; transition: opacity 0.3s; pointer-events: none; }
+.flow-card[data-pos="0"]::after { opacity: 0; }
+.flow-go { position: absolute; inset: 0; z-index: 3; border: 0; background: none; cursor: pointer; }
+.flow-card[data-pos="0"] .flow-go { display: none; }
+
+/* Before / after on the front photo */
+.flow-after { clip-path: inset(0 0 0 var(--split, 50%)); }
+.flow-line { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.flow-line::after { content: "‹ ›"; position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 38px; height: 38px; margin: -19px; border-radius: 50%; background: var(--brand-red); color: #fff; font-size: 17px; font-weight: 700; line-height: 1; padding-bottom: 2px; }
+.flow-split { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.flow-split:focus-visible ~ .flow-line { width: 4px; margin-left: -2px; box-shadow: 0 0 0 2px var(--brand-red); }
+.flow-tag { position: absolute; bottom: 12px; padding: 4px 11px; border-radius: var(--radius-pill); background: rgba(10, 10, 11, 0.78); color: #fff; font-size: 12px; font-weight: 600; pointer-events: none; }
+.flow-tag.is-before { left: 12px; }
+.flow-tag.is-after { right: 12px; }
+.flow-card:not([data-pos="0"]) :is(.flow-line, .flow-tag, .flow-split) { display: none; }
+
+/* Straighten, formats, brush and batch examples */
+.flow-tilt { overflow: hidden; }
+.flow-tilt img { transform: rotate(-7deg) scale(1.3); }
+.flow-frame { position: absolute; border: 2px solid #fff; border-radius: 4px; pointer-events: none; }
+.flow-frame b { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 5px; background: #fff; color: #0a0a0b; font-size: 11.5px; }
+.flow-frame.is-916 { left: 24%; width: 52%; top: 13%; height: 74%; border-color: var(--brand-red); }
+.flow-frame.is-916 b { background: var(--brand-red); color: #fff; }
+.flow-frame.is-169 { left: 5%; width: 90%; top: 29.75%; height: 40.5%; }
+.flow-brush { position: absolute; left: 34%; top: 47%; width: 11%; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%; background: rgba(229, 25, 44, 0.45); pointer-events: none; }
+.flow-grid { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--bg); }
+.flow-grid span { position: relative; overflow: hidden; }
+.flow-grid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.flow-grid span::after { content: "✓"; position: absolute; right: 8px; top: 8px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand-red); color: #fff; font-size: 13px; font-weight: 700; }
+
+.flow-foot { display: grid; grid-template-columns: 46px minmax(0, 460px) 46px; justify-content: center; align-items: center; gap: 22px; margin-top: 14px; }
+.flow-arrow { width: 46px; height: 46px; border: 1px solid #4a4a54; border-radius: 50%; background: transparent; color: #fff; cursor: pointer; display: grid; place-items: center; transition: background 0.15s, border-color 0.15s; }
+.flow-arrow:hover { background: var(--brand-red); border-color: var(--brand-red); }
+.flow-arrow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.flow-text { min-height: 112px; }
+.flow-text h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.flow-text p { margin: 4px 0 8px; color: var(--text-secondary); font-size: 15px; }
+.flow-try { min-height: 36px; padding: 0 4px; border: 0; background: none; color: #ff6b78; font: inherit; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.flow-try:hover { color: #fff; }
+
+/* Guide */
+.block-title { font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; text-wrap: balance; }
+.block-sub { margin-top: 10px; max-width: 60ch; color: var(--text-secondary); font-size: 16px; }
+.learn { padding: 56px 0; }
+.learn-tabs { display: inline-flex; gap: 4px; margin: 24px 0 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); }
+.learn-tab { min-height: 42px; padding: 0 20px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.learn-tab:hover { color: #fff; }
+.learn-tab[aria-selected="true"] { background: var(--brand-red); color: #fff; }
+.learn-panel { margin-top: 28px; }
+.learn-panel[hidden] { display: none; }
+.learn-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); }
+.learn-steps li { padding: 24px 28px 28px 0; }
+.learn-steps li + li { padding-left: 28px; border-left: 1px solid var(--border); }
+.learn-steps b { display: block; color: var(--brand-red-hover); font-size: 40px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+.learn-steps h3 { margin: 14px 0 6px; font-size: 18px; }
+.learn-steps p { color: var(--text-secondary); font-size: 15px; }
+
+/* Sections below */
+#carpeta .batch-intro h2 { margin-top: 0; font-weight: 700; }
+#estudio { padding-top: 56px; }
+#estudio .hero-header { margin-bottom: 22px; }
+
+/* Help */
+.help { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 40px; padding: 48px 0 72px; }
+.help details { border-top: 1px solid var(--border); }
+.help details:last-child { border-bottom: 1px solid var(--border); }
+.help summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 17px 0; font-size: 16.5px; font-weight: 600; cursor: pointer; list-style: none; }
+.help summary::-webkit-details-marker { display: none; }
+.help summary::after { content: "+"; color: var(--brand-red-hover); font-size: 24px; font-weight: 400; line-height: 1; }
+.help details[open] summary::after { content: "–"; }
+.help details p { padding: 0 32px 18px 0; color: var(--text-secondary); font-size: 15px; line-height: 1.6; }
+
+footer .footer-name { color: var(--text-primary); font-weight: 700; }
+footer .footer-name span { color: var(--brand-red); }
+footer a { color: var(--text-primary); }
+
+@media (max-width: 860px) {
+  .learn-steps { grid-template-columns: 1fr; }
+  .learn-steps li, .learn-steps li + li { display: grid; grid-template-columns: 44px 1fr; column-gap: 8px; padding: 18px 0; border-left: 0; }
+  .learn-steps li + li { border-top: 1px solid var(--border); }
+  .learn-steps b { grid-row: span 2; font-size: 32px; }
+  .learn-steps h3 { margin: 2px 0 4px; }
+  .help { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 640px) {
+  html { scroll-padding-top: 12px; }
+  .site-head { position: static; }
+  .site-head header { flex-wrap: wrap; padding: 10px 0 0; gap: 4px 10px; }
+  .site-head nav { width: 100%; gap: 0; }
+  .site-head nav a { padding: 10px 0; font-size: 13px; }
+  .intro { padding: 30px 0 20px; }
+  .intro-sub { font-size: 16px; }
+  .intro-actions .btn-pill { flex: 1 1 100%; }
+  .flow-options { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 26px -14px 0; padding: 4px 14px; scrollbar-width: none; }
+  .flow-options::-webkit-scrollbar { display: none; }
+  .flow-option { flex: none; min-height: 42px; }
+  .flow { margin-top: 18px; }
+  .flow-foot { gap: 10px; }
+  .flow-text { min-height: 136px; }
+  .learn { padding: 36px 0; }
+  .learn-tabs { display: flex; }
+  .learn-tab { flex: 1; padding: 0 6px; font-size: 13.5px; }
+  .learn .btn-pill { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-card, .flow-card::after { transition: none; }
+}

@@ -1,4 +1,4 @@
-// CrazyFotos Studio · RAW preview finder.
+// Crazy Pics · RAW preview finder.
 // Runs off the main thread: scans a RAW file for embedded JPEG previews and
 // returns their byte ranges [start, end], so the page never freezes on big files.
 

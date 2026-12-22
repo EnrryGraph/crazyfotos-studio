@@ -103,32 +103,6 @@
     .btn-subtle { background: var(--surface-elevated); color: var(--text-primary); border-color: var(--border); }
     .btn-subtle:hover { background: var(--surface-hover); border-color: #3a3a42; }
 
-    .lr-badge-nav {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 6px 13px;
-      border-radius: var(--radius-pill);
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-primary);
-    }
-
-    .lr-icon-mini {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
-      background: var(--lr-dark);
-      color: var(--lr-blue);
-      font-size: 10px;
-      font-weight: 700;
-    }
-
     /* Hero */
     .hero { padding: 44px 0 40px; }
 
@@ -742,165 +716,6 @@
 
     .export-info strong { color: var(--text-primary); }
 
-    /* Changelog / Updates Section */
-    .lr-section { padding: 24px 0 16px; }
-
-    .lr-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 36px;
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      gap: 36px;
-      align-items: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .lr-card::before {
-      content: "";
-      position: absolute;
-      top: 0; left: 0;
-      width: 4px; height: 100%;
-      background: var(--brand-red);
-    }
-
-    .lr-header-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .lr-tile {
-      padding: 0 10px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--lr-dark);
-      border: 1px solid rgba(49, 168, 255, 0.35);
-      color: var(--lr-blue);
-      font-weight: 700;
-      font-size: 13px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .lr-card h2 {
-      font-size: clamp(26px, 3.2vw, 36px);
-      font-weight: 700;
-      letter-spacing: -0.035em;
-      line-height: 1.12;
-      margin-bottom: 12px;
-    }
-
-    .lr-card p {
-      font-size: 14px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      margin-bottom: 20px;
-      max-width: 520px;
-    }
-
-    .lr-workflow-box {
-      background: var(--surface-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .lr-step { display: flex; gap: 12px; align-items: flex-start; }
-
-    .lr-step-num {
-      width: 24px; height: 24px;
-      border-radius: 50%;
-      background: var(--brand-red-soft);
-      border: 1px solid var(--brand-red-border);
-      color: var(--brand-red);
-      font-size: 12px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .lr-step h4 { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
-    .lr-step span { font-size: 13px; color: var(--text-secondary); display: block; }
-
-    /* Lightweight Bento Gallery (Lazy-loaded images) */
-    .gallery-section { padding: 48px 0 80px; }
-
-    .gallery-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      margin-bottom: 24px;
-    }
-
-    .gallery-top h2 {
-      font-size: clamp(28px, 3.6vw, 42px);
-      font-weight: 700;
-      letter-spacing: -0.035em;
-    }
-
-    .bento-grid {
-      display: grid;
-      grid-template-columns: repeat(12, 1fr);
-      gap: 14px;
-    }
-
-    .photo-card {
-      position: relative;
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      cursor: pointer;
-    }
-
-    .span-8 { grid-column: span 8; height: 360px; }
-    .span-4 { grid-column: span 4; height: 360px; }
-    .span-4-row2 { grid-column: span 4; height: 330px; }
-
-    .photo-card img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transition: transform 0.4s ease;
-    }
-
-    .photo-card:hover img { transform: scale(1.03); }
-
-    .photo-overlay {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(to top, rgba(10, 10, 11, 0.85) 0%, transparent 50%);
-      opacity: 0;
-      transition: opacity 0.2s;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      padding: 18px;
-      color: #fff;
-      font-size: 12px;
-    }
-
-    .photo-card:hover .photo-overlay { opacity: 1; }
-
-    .tag-load {
-      background: var(--brand-red);
-      padding: 5px 12px;
-      border-radius: var(--radius-pill);
-      font-weight: 600;
-    }
-
     footer {
       border-top: 1px solid var(--border);
       padding: 32px 0;
@@ -913,8 +728,7 @@
     }
 
     @media (max-width: 960px) {
-      .workspace, .lr-card { grid-template-columns: 1fr; }
-      .span-8, .span-4, .span-4-row2 { grid-column: span 12; height: 280px; }
+      .workspace { grid-template-columns: 1fr; }
       .hero-sub { text-align: left; }
     }
 
@@ -958,9 +772,6 @@
       input[type="range"] { height: 26px; }
       .export-box .btn-pill { min-height: 42px; }
 
-      .lr-card { padding: 22px 18px; gap: 22px; }
-      .gallery-section { padding: 36px 0 56px; }
-      .span-8, .span-4, .span-4-row2 { height: 220px; }
     }
 /* Local projects */
 .projects-box { margin-top: 18px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }

@@ -1,8 +1,8 @@
-// CrazyFotos Studio · Google Drive connection
+// Crazy Pics · Google Drive connection
 // Lets the main section (batch.js) improve photos straight from the user's Google Drive: they
 // mark their photos in Google's own picker, the photos are improved in this browser, and the
-// copies are uploaded to a "Fotos mejoradas - CrazyFotos" folder in their own My Drive. The
-// originals are never modified, and no CrazyFotos server is involved.
+// copies are uploaded to a "Fotos mejoradas - Crazy Pics" folder in their own My Drive. The
+// originals are never modified, and no Crazy Pics server is involved.
 // The access token lives in memory only and is never stored.
 
 (() => {
