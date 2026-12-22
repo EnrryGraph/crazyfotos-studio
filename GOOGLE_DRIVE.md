@@ -11,7 +11,7 @@ que restringirlos a este sitio. Sin ellos solo se ofrece «Elegir carpeta».
    Este permiso no es sensible: entra cualquier cuenta, sin aviso de «app no verificada» ni el
    límite de 100 personas. A cambio, no se puede leer una carpeta entera ni abrir su enlace.
 2. La página lista solo las fotos (JPG, PNG, WebP y RAW) y muestra sus miniaturas.
-3. **Mejorar N fotos**: aplica Oppein o Alhaja Home a resolución completa y sube las copias a
+3. **Mejorar N fotos**: aplica Oppein, Alhaja Home o Estilo Libre a resolución completa y sube las copias a
    `Mi unidad/Fotos mejoradas - CrazyFotos/` como `nombre_Oppein.jpg`, etc. Si se repite la
    misma foto, se reemplaza su copia.
 4. **Elegir carpeta del ordenador** sigue disponible al lado (guarda en la carpeta o en un ZIP).

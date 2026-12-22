@@ -32,7 +32,7 @@
   <div class="brush-cursor" id="brushCursor"></div>
   <div class="notice-region" id="noticeRegion" role="status" aria-live="polite"></div>
 
-  <!-- Chooser shown after uploading a photo: the photo in both brand styles -->
+  <!-- Chooser shown after uploading a photo: the photo in every style -->
   <dialog class="style-chooser" id="styleChooser" aria-labelledby="styleChooserTitle">
     <div class="style-chooser-head">
       <div>
@@ -58,6 +58,14 @@
         </span>
         <span class="style-option-cta">Elegir este estilo</span>
       </button>
+      <button type="button" class="style-option" data-choose-style="libre">
+        <span class="style-option-media"><canvas id="stylePreviewLibre" aria-hidden="true"></canvas></span>
+        <span class="style-option-info">
+          <strong>Estilo Libre</strong>
+          <small>Cine · Contraste · Profesional</small>
+        </span>
+        <span class="style-option-cta">Elegir este estilo</span>
+      </button>
     </div>
     <button type="button" class="style-chooser-skip" id="styleChooserSkip">Mantener la foto original y editar</button>
   </dialog>
@@ -72,7 +80,7 @@
         <a href="#carpeta">Mejorar fotos</a>
         <a href="#estudio">Editor de fotos</a>
         <a href="#novedades" class="lr-badge-nav">
-          <span class="lr-icon-mini">v3.0</span>
+          <span class="lr-icon-mini">v3.1</span>
           Novedades
         </a>
         <a href="#galeria">Muestras</a>
@@ -124,6 +132,11 @@
                   <input type="radio" name="batchStyle" value="alhaja">
                   <span class="batch-style-swatch is-alhaja" aria-hidden="true"></span>
                   <span><strong>Alhaja Home</strong><small>Frío · Luminoso · Moderno</small></span>
+                </label>
+                <label class="batch-style">
+                  <input type="radio" name="batchStyle" value="libre">
+                  <span class="batch-style-swatch is-libre" aria-hidden="true"></span>
+                  <span><strong>Estilo Libre</strong><small>Cine · Contraste · Profesional. Se adapta a cada foto</small></span>
                 </label>
               </fieldset>
 
@@ -308,7 +321,7 @@
               </div>
             </div>
 
-            <button type="button" class="btn-pill btn-subtle style-chooser-open" id="openStyleChooser" disabled>Elegir estilo de marca</button>
+            <button type="button" class="btn-pill btn-subtle style-chooser-open" id="openStyleChooser" disabled>Elegir estilo</button>
             <div class="section-label">Ajustes rápidos</div>
             <div class="preset-row">
               <button class="preset-btn" data-cf-handler-17="" aria-pressed="false">Natural</button>
@@ -414,11 +427,11 @@
           </section>
         </div>
       </div>
-      <!-- Brand styles: Oppein (warm) / Alhaja Home (cool) -->
+      <!-- Styles: Oppein (warm) / Alhaja Home (cool) / Estilo Libre (cinematic, adaptive) -->
       <div class="brand-styles" aria-labelledby="brandStylesTitle">
         <div class="brand-styles-intro">
-          <span class="eyebrow-pill">Estilos de marca</span>
-          <h2 id="brandStylesTitle">Dale a tu foto el estilo de cada marca.</h2>
+          <span class="eyebrow-pill">Estilos de edición</span>
+          <h2 id="brandStylesTitle">Dale a tu foto un estilo profesional.</h2>
           <p>Elige una opción y se aplica a la foto que tengas abierta. Si todavía no has subido ninguna, la verás sobre una foto de ejemplo. Después puedes afinarla con los controles.</p>
         </div>
         <div class="brand-cards">
@@ -446,6 +459,19 @@
               <span class="brand-card-name">
                 <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
                 Alhaja Home
+              </span>
+              <span class="brand-card-sub">Aplicar estilo →</span>
+            </span>
+          </button>
+          <button type="button" class="brand-card" data-brand-style="libre" aria-pressed="false" aria-label="Aplicar Estilo Libre: color de cine, contraste y acabado profesional, adaptado a cada foto">
+            <span class="brand-card-media" aria-hidden="true">
+              <img id="lookCardImage" crossorigin="anonymous" src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=640&q=75" alt="" loading="lazy" decoding="async" />
+            </span>
+            <span class="brand-card-tag" aria-hidden="true">Cine · Contraste · Pro</span>
+            <span class="brand-card-info" aria-hidden="true">
+              <span class="brand-card-name">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+                Estilo Libre
               </span>
               <span class="brand-card-sub">Aplicar estilo →</span>
             </span>
@@ -555,6 +581,7 @@
 
   <script src="/export.js" defer></script>
   <script src="/photo-check.js" defer></script>
+  <script src="/look.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/drive.js" defer></script>
   <script src="/batch.js" defer></script>

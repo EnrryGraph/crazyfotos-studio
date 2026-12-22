@@ -115,7 +115,7 @@ const fileInput = document.getElementById('fileInput');
         return;
       }
 
-      offerStyleOnLoad = true; // show the Oppein / Alhaja Home chooser once this photo opens
+      offerStyleOnLoad = true; // show the style chooser once this photo opens
       currentFileName = file.name.replace(/\.[^/.]+$/, "");
       document.getElementById('fileNameBadge').textContent = file.name;
 
@@ -800,8 +800,10 @@ const fileInput = document.getElementById('fileInput');
 
     const SLIDER_IDS = ['exposure', 'contrast', 'highlights', 'shadows', 'saturation', 'warmth', 'denoise', 'sharpen'];
 
+    let activeLook = null; // 'libre' while «Estilo Libre» is applied; the sliders fine-tune it
+
     function readAdjustments() {
-      const a = {};
+      const a = { look: activeLook };
       for (const id of SLIDER_IDS) a[id] = parseInt(document.getElementById(id).value, 10);
       return a;
     }
@@ -857,6 +859,8 @@ const fileInput = document.getElementById('fileInput');
         }
         ctx.putImageData(pixels, 0, 0);
       }
+
+      if (a.look === 'libre') CrazyLook.render(ctx, source, w, h);
 
       if (a.sharpen > 0 && withSharpen) {
         applySharpenPass(ctx, w, h, a.sharpen / 100);
@@ -987,6 +991,7 @@ const fileInput = document.getElementById('fileInput');
 
     function markPreset(btn) {
       markBrandStyle(null);
+      activeLook = null;
       document.querySelectorAll('.preset-btn').forEach(b => {
         const on = b === btn;
         b.classList.toggle('active', on);
@@ -1035,6 +1040,13 @@ const fileInput = document.getElementById('fileInput');
         sampleName: 'alhaja_muestras.jpg',
         // Frío, luminoso y moderno: más luz, blancos limpios, color contenido.
         sliders: { exposure: 12, contrast: 16, highlights: -20, shadows: 20, saturation: -8, warmth: -20, denoise: 5, sharpen: 22 }
+      },
+      libre: {
+        label: 'Estilo Libre',
+        sample: 'https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1000&q=80',
+        sampleName: 'canon_estilo_libre.jpg',
+        // Cinematográfico: look.js mide cada foto y ajusta luz, contraste y color.
+        sliders: { look: 'libre', sharpen: 8 }
       }
     };
 
@@ -1048,11 +1060,12 @@ const fileInput = document.getElementById('fileInput');
       const apply = () => {
         markPreset(null);
         setAllSliders(style.sliders);
+        activeLook = style.sliders.look || null;
         editedCanvas.style.filter = 'none';
         markBrandStyle(btn);
         renderImage();
         document.getElementById('estudio').scrollIntoView({ behavior: 'smooth' });
-        notify(`Estilo ${style.label} aplicado. Puedes afinarlo con los controles.`, 'success');
+        notify(`${style.label}: estilo aplicado. Puedes afinarlo con los controles.`, 'success');
       };
       if (sourceImage) apply();
       else loadSamplePhoto(style.sample, style.sampleName, false, apply);
@@ -1062,7 +1075,23 @@ const fileInput = document.getElementById('fileInput');
       btn.addEventListener('click', () => applyBrandStyle(btn.dataset.brandStyle, btn));
     });
 
-    /* Style chooser: after an upload, shows the photo in both brand styles side by side. */
+    // The «Estilo Libre» card shows its example photo graded by the real engine.
+    const lookCardImage = document.getElementById('lookCardImage');
+    async function gradeCardImage() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = lookCardImage.naturalWidth;
+        canvas.height = lookCardImage.naturalHeight;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(lookCardImage, 0, 0);
+        CrazyLook.render(ctx, lookCardImage, canvas.width, canvas.height);
+        lookCardImage.replaceWith(canvas);
+      } catch (err) { /* the untouched example stays */ }
+    }
+    if (lookCardImage.complete && lookCardImage.naturalWidth) gradeCardImage();
+    else lookCardImage.addEventListener('load', gradeCardImage, { once: true });
+
+    /* Style chooser: after an upload, shows the photo in every style side by side. */
     let offerStyleOnLoad = false;
     const styleChooser = document.getElementById('styleChooser');
     const STYLE_PREVIEW_EDGE = 720;
@@ -1082,6 +1111,7 @@ const fileInput = document.getElementById('fileInput');
       if (!sourceImage || !styleChooser) return;
       renderStylePreview(document.getElementById('stylePreviewOppein'), BRAND_STYLES.oppein.sliders);
       renderStylePreview(document.getElementById('stylePreviewAlhaja'), BRAND_STYLES.alhaja.sliders);
+      renderStylePreview(document.getElementById('stylePreviewLibre'), BRAND_STYLES.libre.sliders);
       styleChooser.classList.toggle('is-landscape', previewSrc.width > previewSrc.height);
       if (!styleChooser.open) styleChooser.showModal();
     }
@@ -1371,6 +1401,7 @@ async function saveProject() {
     const record = {
       id, name, fileName: currentFileName, savedAt, original, work,
       sliders: Object.fromEntries(PROJECT_SLIDERS.map(key => [key, Number(document.getElementById(key).value)])),
+      look: activeLook,
       monochrome: editedCanvas.style.filter === 'grayscale(100%)',
       rawPreview: formatTag.classList.contains('visible'),
       rawBadge: formatTag.textContent,
@@ -1427,6 +1458,8 @@ async function restoreProject(id) {
     }
     for (const key of PROJECT_SLIDERS) document.getElementById(key).value = record.sliders?.[key] ?? 0;
     markPreset(null);
+    activeLook = record.look || null;
+    if (activeLook) markBrandStyle(document.querySelector(`.brand-card[data-brand-style="${activeLook}"]`));
     editedCanvas.style.filter = record.monochrome ? 'grayscale(100%)' : 'none';
     currentFileName = record.fileName;
     document.getElementById('fileNameBadge').textContent = record.name;

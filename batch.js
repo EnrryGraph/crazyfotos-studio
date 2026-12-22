@@ -1,6 +1,6 @@
 // CrazyFotos Studio · Carpeta completa
 // Pick photos from Google Drive or a folder on the computer, see them as they are, choose the
-// Oppein or Alhaja Home style with a live preview, and save the improved copies to a
+// Oppein, Alhaja Home or Estilo Libre style with a live preview, and save the improved copies to a
 // "Fotos mejoradas - CrazyFotos" folder (in the user's own Drive, or inside the local folder).
 // Everything runs in this browser. Only photos are read (JPG, PNG, WebP and RAW); videos, audio
 // and other files are listed as ignored and never opened.
@@ -68,7 +68,8 @@
   const isPhotoExt = (ext) => STANDARD_EXT.has(ext) || rawExtensions.has(ext);
   const styleKey = () => document.querySelector('input[name="batchStyle"]:checked')?.value || 'oppein';
   const styleSliders = () => Object.assign({}, NEUTRAL, BRAND_STYLES[styleKey()].sliders);
-  const styleLabel = () => (styleKey() === 'alhaja' ? 'AlhajaHome' : 'Oppein');
+  const styleLabel = () => BRAND_STYLES[styleKey()].label;
+  const styleFileLabel = () => styleLabel().replace(/\s+/g, '');
   const scope = () => document.querySelector('input[name="batchScope"]:checked')?.value || 'all';
   const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
 
@@ -250,7 +251,7 @@
   function updateCount() {
     const n = items.filter(i => i.include).length;
     countLabel.textContent = `${n} de ${items.length} fotos seleccionadas`;
-    runBtn.textContent = n ? `Mejorar ${n} foto${n === 1 ? '' : 's'} con ${styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein'}` : 'Elige al menos una foto';
+    runBtn.textContent = n ? `Mejorar ${n} foto${n === 1 ? '' : 's'} con ${styleLabel()}` : 'Elige al menos una foto';
     const aside = asideItems().length;
     if (aside) runBtn.textContent = n ? `${runBtn.textContent} (+${aside} aparte)` : `Guardar ${aside} foto${aside === 1 ? '' : 's'} aparte`;
     if (checking) runBtn.textContent = 'Revisando fotos…';
@@ -480,7 +481,7 @@
     const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
     if (original) ctx.drawImage(previewBase, 0, 0);
     else renderAdjusted(ctx, previewBase, w, h, styleSliders(), w / (selected?.fullW || w), true);
-    previewTag.textContent = original ? 'Original' : (styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein');
+    previewTag.textContent = original ? 'Original' : styleLabel();
   }
 
   for (const radio of document.querySelectorAll('input[name="batchStyle"]')) {
@@ -507,7 +508,7 @@
     const baseOf = (i) => i.name.replace(/\.[^.]+$/, '');
     const key = (i) => `${baseOf(i).toLowerCase()}|${i.isRaw}`;
     const first = items.find(i => key(i) === key(it)) === it;
-    return `${baseOf(it)}${it.isRaw ? '_RAW' : ''}${first ? '' : `_${it.ext.toUpperCase()}`}_${styleLabel()}.${options.ext}`;
+    return `${baseOf(it)}${it.isRaw ? '_RAW' : ''}${first ? '' : `_${it.ext.toUpperCase()}`}_${styleFileLabel()}.${options.ext}`;
   }
 
   async function improve(it, options) {

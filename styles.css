@@ -1060,7 +1060,7 @@
     .brand .brand-name { color: var(--text-primary); }
     .brand .brand-name span { color: var(--brand-red); }
 
-    /* ── Estilos de marca: Oppein / Alhaja Home ── */
+    /* ── Estilos: Oppein / Alhaja Home / Estilo Libre ── */
     .brand-styles {
       margin-top: 28px;
       display: grid;
@@ -1081,7 +1081,7 @@
     .brand-styles-intro p { color: var(--text-secondary); font-size: 15px; max-width: 42ch; }
     .brand-cards {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
     }
     .brand-card {
@@ -1104,14 +1104,14 @@
     .brand-card:hover { transform: translateY(-3px); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
     .brand-card:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 3px; }
     .brand-card[aria-pressed="true"] { border-color: var(--brand-red); box-shadow: 0 0 0 4px var(--brand-red-soft); }
-    .brand-card-media, .brand-card-media img {
+    .brand-card-media, .brand-card-media img, .brand-card-media canvas {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
     }
-    .brand-card-media img { object-fit: cover; transition: opacity 1.2s ease, transform 0.6s ease; }
-    .brand-card:hover .brand-card-media img { transform: scale(1.04); }
+    .brand-card-media img, .brand-card-media canvas { object-fit: cover; transition: opacity 1.2s ease, transform 0.6s ease; }
+    .brand-card:hover .brand-card-media :is(img, canvas) { transform: scale(1.04); }
     .brand-card-media .brand-card-alt { opacity: 0; animation: brand-card-swap 10s ease-in-out infinite; }
     .brand-card[data-brand-style="alhaja"] .brand-card-alt { animation-delay: 5s; }
     @keyframes brand-card-swap { 0%, 40% { opacity: 0; } 50%, 90% { opacity: 1; } 100% { opacity: 0; } }
@@ -1176,7 +1176,7 @@
     .style-chooser-open { width: 100%; margin-bottom: 14px; }
     .style-chooser-open:disabled { opacity: 0.45; cursor: not-allowed; }
     .style-chooser {
-      width: min(94vw, 880px);
+      width: min(94vw, 1080px);
       max-height: 94vh;
       margin: auto;
       padding: 24px;
@@ -1206,7 +1206,7 @@
       cursor: pointer;
     }
     .style-chooser-close:hover { color: var(--text-primary); }
-    .style-chooser-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .style-chooser-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
     .style-option {
       display: flex;
       flex-direction: column;
@@ -1380,6 +1380,7 @@
     .batch-style-swatch { width: 34px; height: 34px; border-radius: 50%; flex: none; }
     .batch-style-swatch.is-oppein { background: linear-gradient(135deg, #f4c58e, #b4703a); }
     .batch-style-swatch.is-alhaja { background: linear-gradient(135deg, #f2f6fb, #8fb3df); }
+    .batch-style-swatch.is-libre { background: linear-gradient(135deg, #e0a071 15%, #1f5a63 60%, #0a1b20); }
     .batch-preview { margin: 0; }
     .batch-preview-media { position: relative; background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center; min-height: 160px; }
     .batch-preview-media canvas { max-width: 100%; max-height: 340px; display: block; }
@@ -1462,3 +1463,16 @@
     .batch-flag.is-warn { background: #7cc4ff; color: #04233d; }
     .batch-aside { display: grid; gap: 4px; }
     .batch-aside[hidden] { display: none; }
+
+    /* Three styles on phones: compact rows in the chooser, the third card in full width below. */
+    @media (max-width: 560px) {
+      .style-chooser-options { grid-template-columns: 1fr; }
+      .style-option { display: grid; grid-template-columns: 42% 1fr; gap: 4px 12px; align-items: center; }
+      .style-option-media, .style-chooser.is-landscape .style-option-media { grid-row: 1 / 3; height: 22vh; }
+      .style-chooser.is-landscape .style-option-media { height: auto; }
+      .style-option-info { align-self: end; }
+      .style-option-cta { align-self: start; }
+      .brand-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .brand-card[data-brand-style="libre"] { grid-column: 1 / -1; aspect-ratio: 16 / 10; }
+      .brand-card[data-brand-style="libre"] :is(img, canvas) { object-position: 50% 25%; }
+    }
