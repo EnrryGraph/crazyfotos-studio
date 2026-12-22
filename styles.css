@@ -1441,3 +1441,21 @@
     .legal-page a, footer a { color: #ff6b78; }
 
     .batch-tip { margin: 10px 0 0; font-size: 12.5px; color: var(--text-secondary); text-align: center; }
+
+    /* Exportar: formato, compresión opcional y qué fotos */
+    .export-options { display: grid; gap: 10px; }
+    .export-compress { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 14px; cursor: pointer; }
+    .export-compress input { accent-color: var(--brand-red); width: 18px; height: 18px; flex: none; margin: 0; }
+    .export-compress.is-disabled { opacity: 0.45; cursor: not-allowed; }
+    .export-level { display: grid; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+    .export-level[hidden] { display: none; }
+    .export-level span { display: flex; justify-content: space-between; }
+    .export-level output { color: var(--text-primary); font-weight: 600; }
+    .export-level input { width: 100%; accent-color: var(--brand-red); }
+    .export-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-secondary); }
+    .export-hint:empty { display: none; }
+    .batch-scope { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 8px; }
+    .batch-scope legend { font-weight: 700; margin-bottom: 8px; font-size: 15px; }
+    .batch-scope:disabled .batch-style { opacity: 0.6; cursor: not-allowed; }
+    .batch-flag { position: absolute; top: 32px; left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fbbf24; color: #1a1300; pointer-events: none; }
+    .batch-flag[hidden] { display: none; }

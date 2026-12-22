@@ -7,7 +7,7 @@
 //
 // Browsers with the File System Access API (Chrome, Edge) write straight into the folder.
 // Others (Brave by default, Firefox, Safari) read the folder and download the results as a ZIP.
-// Depends on app.js globals: renderAdjusted, canvasToFileBlob, BRAND_STYLES, NEUTRAL, MAX_PIXELS,
+// Depends on export.js (formats, quality), photo-check.js (bad and repeated photos) and app.js globals: renderAdjusted, canvasToFileBlob, BRAND_STYLES, NEUTRAL, MAX_PIXELS,
 // rawExtensions, findEmbeddedJpegRanges, tryDecodeUncompressedRgbTiff, handleUploadedFile, notify.
 
 (() => {
@@ -35,7 +35,9 @@
   const holdBtn = $('batchHoldOriginal');
   const runBtn = $('batchRun');
   const editBtn = $('batchEditOne');
-  const formatSelect = $('batchFormat');
+  const readExportOptions = CrazyExport.bindControls($('batchExport'));
+  const scopeBox = $('batchScope');
+  const scopeInfo = $('batchScopeInfo');
   const progress = $('batchProgress');
   const progressFill = $('batchProgressFill');
   const progressText = $('batchProgressText');
@@ -51,6 +53,8 @@
   let selected = null;
   let previewBase = null; // the selected photo, scaled to PREVIEW_EDGE, unstyled
   let busy = false;
+  let checking = false;   // looking for bad and repeated photos
+  let checkToken = 0;
   let thumbQueue = [];
   let thumbRunning = 0;
   let thumbGeneration = 0;
@@ -60,6 +64,7 @@
   const styleKey = () => document.querySelector('input[name="batchStyle"]:checked')?.value || 'oppein';
   const styleSliders = () => Object.assign({}, NEUTRAL, BRAND_STYLES[styleKey()].sliders);
   const styleLabel = () => (styleKey() === 'alhaja' ? 'AlhajaHome' : 'Oppein');
+  const scope = () => document.querySelector('input[name="batchScope"]:checked')?.value || 'all';
   const byName = (a, b) => a.name.localeCompare(b.name, 'es', { numeric: true, sensitivity: 'base' });
 
   /* ── Picking the folder ──────────────────────────────────────────────── */
@@ -154,6 +159,7 @@
       else { const k = (ext || 'sin extensión').toUpperCase(); ignored[k] = (ignored[k] || 0) + 1; }
     }
     items = photos.sort(byName);
+    resetScope();
 
     const types = {};
     for (const it of items) { const k = it.ext === 'jpeg' ? 'JPG' : it.ext.toUpperCase(); types[k] = (types[k] || 0) + 1; }
@@ -205,10 +211,13 @@
       nm.textContent = it.name;
       nm.title = it.name;
       meta.append(check, nm);
-      li.append(thumb, badge, state, meta);
+      const flag = document.createElement('span');
+      flag.className = 'batch-flag';
+      li.append(thumb, badge, state, flag, meta);
       it.li = li;
       it.thumbEl = thumb;
       it.stateEl = state;
+      it.flagEl = flag;
       it.checkEl = check;
       grid.append(li);
       refreshItem(it);
@@ -226,13 +235,20 @@
     it.stateEl.className = `batch-state is-${it.status}`;
     it.stateEl.textContent = STATE_TEXT[it.status] || '';
     it.stateEl.title = it.error || '';
+    const flag = scope() === 'filtered' ? it.flag : null;
+    it.flagEl.hidden = !flag;
+    it.flagEl.textContent = flag?.label || '';
+    it.flagEl.title = flag ? flagText(flag) : '';
   }
 
   function updateCount() {
     const n = items.filter(i => i.include).length;
     countLabel.textContent = `${n} de ${items.length} fotos seleccionadas`;
     runBtn.textContent = n ? `Mejorar ${n} foto${n === 1 ? '' : 's'} con ${styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein'}` : 'Elige al menos una foto';
-    runBtn.disabled = busy || n === 0;
+    if (checking) runBtn.textContent = 'Revisando fotos…';
+    runBtn.disabled = busy || checking || n === 0;
+    $('batchScopeAll').textContent = `(${items.length})`;
+    $('batchScopeFiltered').textContent = scope() === 'filtered' && !checking ? `(${items.filter(i => !i.flag && i.status !== 'error').length})` : '';
     toggleAllBtn.textContent = n === items.length ? 'Quitar todas' : 'Elegir todas';
   }
 
@@ -241,6 +257,71 @@
     for (const it of items) { it.include = !all; refreshItem(it); }
     updateCount();
   });
+
+  /* ── What to export: every photo, or without the bad and repeated ones ──── */
+  const flagText = (flag) => (flag.of ? `Repetida: se queda «${flag.of}»` : flag.label);
+
+  function resetScope() {
+    checkToken++;
+    checking = false;
+    scopeInfo.textContent = '';
+    document.querySelector('input[name="batchScope"][value="all"]').checked = true;
+  }
+
+  // The choice sets the ticks; after that the user can still change any of them by hand.
+  function applyScope() {
+    const filtered = scope() === 'filtered';
+    for (const it of items) {
+      it.include = !it.unreadable && !(filtered && it.flag);
+      refreshItem(it);
+    }
+    if (selected) showName(selected);
+    updateCount();
+  }
+
+  async function checkPhotos() {
+    const token = ++checkToken;
+    const list = items;
+    checking = true;
+    updateCount();
+    for (let n = 0; n < list.length; n++) {
+      const it = list[n];
+      if (it.analysis || it.unreadable) continue;
+      scopeInfo.textContent = `Revisando ${n + 1} de ${list.length}…`;
+      try {
+        const src = await decode(it);
+        if (token === checkToken) it.analysis = CrazyCheck.analyze(src);
+        release(src);
+      } catch (err) { /* kept in the export, which will report the reason */ }
+      await new Promise(r => setTimeout(r, 0));
+      if (token !== checkToken) return;      // another folder, or back to "Todas"
+    }
+    const checked = list.filter(i => i.analysis);
+    const flags = CrazyCheck.review(checked);
+    for (const it of list) it.flag = flags.get(it) || null;
+    checking = false;
+    applyScope();
+
+    const count = (kind) => list.filter(i => i.flag?.kind === kind).length;
+    const parts = [['blur', 'borrosa'], ['dark', 'muy oscura'], ['burnt', 'quemada'], ['repeat', 'repetida']]
+      .map(([kind, word]) => [count(kind), word]).filter(([n]) => n)
+      .map(([n, word]) => `${n} ${n === 1 ? word : word.split(' ').map(w => (w === 'muy' ? w : `${w}s`)).join(' ')}`);
+    const missed = list.length - checked.length;
+    scopeInfo.textContent = (parts.length
+      ? `Fuera: ${parts.join(', ')}.${count('repeat') ? ' De las repetidas se queda la mejor.' : ''} Si quieres recuperar alguna, marca su casilla.`
+      : 'No se encontraron fotos malas ni repetidas.') +
+      (missed ? ` ${missed} no se ${missed === 1 ? 'pudo' : 'pudieron'} revisar.` : '');
+  }
+
+  for (const radio of document.querySelectorAll('input[name="batchScope"]')) {
+    radio.addEventListener('change', () => {
+      if (scope() === 'filtered') { checkPhotos(); return; }
+      checkToken++;
+      checking = false;
+      scopeInfo.textContent = '';
+      applyScope();
+    });
+  }
 
   /* ── Decoding (JPG/PNG/WebP directly; RAW via its embedded JPEG preview) ── */
   async function rawSource(it) {
@@ -329,6 +410,7 @@
       if (gen !== thumbGeneration) return;
       it.thumbEl.innerHTML = '<span class="batch-thumb-ph">Sin vista previa</span>';
       it.include = false;
+      it.unreadable = true;
       it.status = 'error';
       it.error = err.message || 'formato no compatible con este navegador';
       refreshItem(it);
@@ -338,12 +420,16 @@
 
   /* ── Live preview of the chosen style ───────────────────────────────── */
   let previewToken = 0;
+  function showName(it) {
+    previewName.textContent = scope() === 'filtered' && it.flag ? `${it.name} · ${flagText(it.flag)}` : it.name;
+    previewName.title = previewName.textContent;
+  }
   async function select(it) {
     const prev = selected;
     selected = it;
     if (prev) refreshItem(prev);
     refreshItem(it);
-    previewName.textContent = it.name;
+    showName(it);
     const token = ++previewToken;
     try {
       const src = await decode(it);
@@ -392,12 +478,16 @@
   });
 
   /* ── Improve and save ───────────────────────────────────────────────── */
-  function outputName(it, format) {
-    const base = it.name.replace(/\.[^.]+$/, '');
-    return `${base}${it.isRaw ? '_RAW' : ''}_${styleLabel()}.${format === 'image/png' ? 'png' : 'jpg'}`;
+  // Photos that only differ in their extension (foto.jpg, foto.png) would get the same name and
+  // overwrite each other, so all but the first also carry their original extension.
+  function outputName(it, options) {
+    const baseOf = (i) => i.name.replace(/\.[^.]+$/, '');
+    const key = (i) => `${baseOf(i).toLowerCase()}|${i.isRaw}`;
+    const first = items.find(i => key(i) === key(it)) === it;
+    return `${baseOf(it)}${it.isRaw ? '_RAW' : ''}${first ? '' : `_${it.ext.toUpperCase()}`}_${styleLabel()}.${options.ext}`;
   }
 
-  async function improve(it, format) {
+  async function improve(it, options) {
     const src = await decode(it);
     const w = src.width;
     const h = src.height;
@@ -407,7 +497,7 @@
     out.height = h;
     renderAdjusted(out.getContext('2d', { willReadFrequently: true }), src, w, h, styleSliders(), 1, true);
     release(src);
-    const blob = await canvasToFileBlob(out, format, 1, false);
+    const blob = await canvasToFileBlob(out, options, 1, false);
     out.width = out.height = 0;
     return blob;
   }
@@ -423,8 +513,8 @@
 
   runBtn.addEventListener('click', async () => {
     const todo = items.filter(i => i.include);
-    if (busy || !todo.length) return;
-    const format = formatSelect.value;
+    if (busy || checking || !todo.length) return;
+    const options = readExportOptions();
     const writeToFolder = dirHandle && await ensureWritable().catch(() => false);
     if (dirHandle && !writeToFolder) {
       notify('Sin permiso para guardar en la carpeta. Vuelve a elegirla y acepta «Guardar cambios».', 'error');
@@ -433,6 +523,7 @@
 
     busy = true;
     runBtn.disabled = true;
+    scopeBox.disabled = true;
     pickBtn.disabled = true;
     editBtn.disabled = true;
     progress.hidden = false;
@@ -441,6 +532,7 @@
     let zipPart = 1;
     let outDir = null;
     let ok = 0;
+    let savedBytes = 0;
 
     try {
       if (writeToFolder) outDir = await dirHandle.getDirectoryHandle(OUTPUT_FOLDER, { create: true });
@@ -454,8 +546,8 @@
         progressFill.style.width = `${(n / todo.length) * 100}%`;
         await new Promise(r => setTimeout(r, 0)); // let the progress paint
         try {
-          const blob = await improve(it, format);
-          const name = outputName(it, format);
+          const blob = await improve(it, options);
+          const name = outputName(it, options);
           if (driveOut) {
             await drive.saveFile(driveOut, name, blob, it.drive.id);
           } else if (outDir) {
@@ -471,6 +563,7 @@
           }
           it.status = 'done';
           ok++;
+          savedBytes += blob.size;
         } catch (err) {
           it.status = 'error';
           it.error = err.message || 'no se pudo mejorar';
@@ -492,13 +585,14 @@
       }
       progressText.textContent = failed
         ? `${ok} de ${todo.length} fotos guardadas en ${where}. Las marcadas con «Error» no se pudieron mejorar (pasa el ratón por encima para ver el motivo).`
-        : `Listo: ${ok} foto${ok === 1 ? '' : 's'} guardada${ok === 1 ? '' : 's'} en ${where}.`;
+        : `Listo: ${ok} foto${ok === 1 ? '' : 's'} guardada${ok === 1 ? '' : 's'} en ${where} (${CrazyExport.formatBytes(savedBytes)} en total).`;
       notify(failed ? `${failed} foto(s) no se pudieron mejorar.` : `Fotos guardadas en ${where}.`, failed ? 'error' : 'success');
     } catch (err) {
       progressText.textContent = `No se pudo guardar: ${err.message}`;
       notify('No se pudieron guardar las fotos.', 'error');
     } finally {
       busy = false;
+      scopeBox.disabled = false;
       pickBtn.disabled = false;
       editBtn.disabled = false;
       window.removeEventListener('beforeunload', blockUnload);

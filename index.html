@@ -72,7 +72,7 @@
         <a href="#carpeta">Mejorar fotos</a>
         <a href="#estudio">Editor de fotos</a>
         <a href="#novedades" class="lr-badge-nav">
-          <span class="lr-icon-mini">v2.8</span>
+          <span class="lr-icon-mini">v2.9</span>
           Novedades
         </a>
         <a href="#galeria">Muestras</a>
@@ -138,12 +138,40 @@
                 </figcaption>
               </figure>
 
-              <label class="batch-format">Formato
-                <select id="batchFormat" class="upscale-select">
-                  <option value="image/jpeg">JPEG (calidad 92%)</option>
-                  <option value="image/png">PNG sin pérdida</option>
-                </select>
-              </label>
+              <fieldset class="batch-scope" id="batchScope">
+                <legend>Qué fotos exportar</legend>
+                <label class="batch-style">
+                  <input type="radio" name="batchScope" value="all" checked>
+                  <span><strong>Todas <span id="batchScopeAll"></span></strong><small>Todas las fotos que tienes aquí</small></span>
+                </label>
+                <label class="batch-style">
+                  <input type="radio" name="batchScope" value="filtered">
+                  <span><strong>Filtradas <span id="batchScopeFiltered"></span></strong><small>Quita las malas y las repetidas</small></span>
+                </label>
+                <p class="export-hint" id="batchScopeInfo" role="status" aria-live="polite"></p>
+              </fieldset>
+
+              <div class="export-options" id="batchExport" data-export-options>
+                <label class="batch-format">Formato
+                  <select class="upscale-select" data-export-format>
+                    <option value="jpg">JPG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="png">PNG (sin pérdida)</option>
+                    <option value="webp">WebP</option>
+                    <option value="tiff">TIFF (sin pérdida)</option>
+                    <option value="bmp">BMP (sin pérdida)</option>
+                  </select>
+                </label>
+                <label class="export-compress">
+                  <input type="checkbox" data-export-compress>
+                  <span>Comprimir para que pese menos</span>
+                </label>
+                <label class="export-level" data-export-level hidden>
+                  <span>Calidad <output>80%</output></span>
+                  <input type="range" min="30" max="95" step="5" value="80">
+                </label>
+                <p class="export-hint" data-export-hint aria-live="polite"></p>
+              </div>
               <button type="button" class="btn-pill btn-red batch-run" id="batchRun">Mejorar fotos</button>
               <button type="button" class="btn-pill btn-subtle batch-run" id="batchEditOne">Editar esta foto a mano</button>
               <div class="batch-progress" id="batchProgress" hidden>
@@ -342,11 +370,27 @@
               <span>Salida local</span>
               <strong id="resolutionLabel">—</strong>
             </div>
-            <label for="exportFormat" class="section-label" style="margin: 0;">Formato</label>
-            <select id="exportFormat" class="upscale-select" aria-label="Formato de exportación">
-              <option value="image/png">PNG sin pérdida</option>
-              <option value="image/jpeg">JPEG (calidad 92%)</option>
-            </select>
+            <div class="export-options" id="editorExport" data-export-options>
+              <label class="batch-format">Formato
+                <select class="upscale-select" data-export-format>
+                  <option value="jpg">JPG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png" selected>PNG (sin pérdida)</option>
+                  <option value="webp">WebP</option>
+                  <option value="tiff">TIFF (sin pérdida)</option>
+                  <option value="bmp">BMP (sin pérdida)</option>
+                </select>
+              </label>
+              <label class="export-compress">
+                <input type="checkbox" data-export-compress>
+                <span>Comprimir para que pese menos</span>
+              </label>
+              <label class="export-level" data-export-level hidden>
+                <span>Calidad <output>80%</output></span>
+                <input type="range" min="30" max="95" step="5" value="80">
+              </label>
+              <p class="export-hint" data-export-hint aria-live="polite"></p>
+            </div>
             <div style="display: flex; gap: 8px;">
               <button class="btn-pill btn-subtle" style="flex: 1;" data-cf-handler-29="">Restaurar</button>
               <button class="btn-pill btn-red" style="flex: 2;" data-cf-handler-30="">Descargar foto</button>
@@ -505,6 +549,8 @@
     </footer>
   </div>
 
+  <script src="/export.js" defer></script>
+  <script src="/photo-check.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/drive.js" defer></script>
   <script src="/batch.js" defer></script>

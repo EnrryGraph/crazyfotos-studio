@@ -1113,27 +1113,29 @@ const fileInput = document.getElementById('fileInput');
     document.getElementById('openStyleChooser').addEventListener('click', openStyleChooser);
 
     let exporting = false;
+    const readExportOptions = CrazyExport.bindControls(document.getElementById('editorExport'));
     // Renders the open photo at full resolution with every adjustment and returns it as a file blob.
     // Used by "Descargar foto" and by "Guardar en Google Drive" (drive.js).
-    async function renderEditorBlob(format, factor = 1) {
+    async function renderEditorBlob(options, factor = 1) {
       const fullW = workCanvas.width;
       const fullH = workCanvas.height;
       const fullCanvas = document.createElement('canvas');
       fullCanvas.width = fullW;
       fullCanvas.height = fullH;
       renderAdjusted(fullCanvas.getContext('2d', { willReadFrequently: true }), workCanvas, fullW, fullH, readAdjustments(), 1, true);
-      const blob = await canvasToFileBlob(fullCanvas, format, factor, editedCanvas.style.filter === 'grayscale(100%)');
+      const blob = await canvasToFileBlob(fullCanvas, options, factor, editedCanvas.style.filter === 'grayscale(100%)');
       fullCanvas.width = fullCanvas.height = 0; // free memory early
       return blob;
     }
 
-    // Scales a rendered canvas by factor, adds a white background for JPEG, and encodes it.
-    async function canvasToFileBlob(canvas, format, factor = 1, monochrome = false) {
+    // Scales a rendered canvas by factor, adds a white background for formats without
+    // transparency, and encodes it. options: { format, quality } (see export.js).
+    async function canvasToFileBlob(canvas, options, factor = 1, monochrome = false) {
       const out = document.createElement('canvas');
       out.width = canvas.width * factor;
       out.height = canvas.height * factor;
       const ctx = out.getContext('2d');
-      if (format === 'image/jpeg') {
+      if (!CrazyExport.FORMATS[options.format].alpha) {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, out.width, out.height);
       }
@@ -1141,10 +1143,11 @@ const fileInput = document.getElementById('fileInput');
       ctx.imageSmoothingQuality = 'high';
       if (monochrome) ctx.filter = 'grayscale(100%)';
       ctx.drawImage(canvas, 0, 0, out.width, out.height);
-      const blob = await new Promise(resolve => out.toBlob(resolve, format, 0.92));
-      out.width = out.height = 0;
-      if (!blob) throw new Error('blob');
-      return blob;
+      try {
+        return await CrazyExport.encodeCanvas(out, options);
+      } finally {
+        out.width = out.height = 0;
+      }
     }
 
     async function exportPhoto() {
@@ -1161,7 +1164,7 @@ const fileInput = document.getElementById('fileInput');
         notify('La salida supera 48 megapíxeles. Elige una escala menor.', 'error');
         return;
       }
-      const format = document.getElementById('exportFormat').value;
+      const options = readExportOptions();
 
       exporting = true;
       showLoader(true, 'Preparando tu foto…', `Aplicando los ajustes a ${fullW * factor} × ${fullH * factor} px`);
@@ -1169,13 +1172,13 @@ const fileInput = document.getElementById('fileInput');
       await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
       try {
-        const blob = await renderEditorBlob(format, factor);
+        const blob = await renderEditorBlob(options, factor);
         const link = document.createElement('a');
-        link.download = `${currentFileName}_CrazyFotos_${factor}x.${format === 'image/jpeg' ? 'jpg' : 'png'}`;
+        link.download = `${currentFileName}_CrazyFotos_${factor}x.${options.ext}`;
         link.href = URL.createObjectURL(blob);
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-        notify('Foto lista. Revisa tus descargas.', 'success');
+        notify(`Foto lista (${CrazyExport.formatBytes(blob.size)}). Revisa tus descargas.`, 'success');
       } catch (err) {
         notify('No se pudo generar el archivo. Prueba con una escala menor o en otro navegador.', 'error');
       } finally {
