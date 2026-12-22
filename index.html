@@ -72,7 +72,7 @@
         <a href="#carpeta">Mejorar fotos</a>
         <a href="#estudio">Editor de fotos</a>
         <a href="#novedades" class="lr-badge-nav">
-          <span class="lr-icon-mini">v2.9</span>
+          <span class="lr-icon-mini">v3.0</span>
           Novedades
         </a>
         <a href="#galeria">Muestras</a>
@@ -149,6 +149,10 @@
                   <span><strong>Filtradas <span id="batchScopeFiltered"></span></strong><small>Quita las malas y las repetidas</small></span>
                 </label>
                 <p class="export-hint" id="batchScopeInfo" role="status" aria-live="polite"></p>
+                <div class="batch-aside" id="batchAside" hidden>
+                  <label class="export-compress"><input type="checkbox" id="batchAsideRepeats" checked><span>Guardar las repetidas en otra carpeta, «Repetidas»</span></label>
+                  <label class="export-compress"><input type="checkbox" id="batchAsideDefects"><span>Guardar las que tienen defectos en «Con defectos»</span></label>
+                </div>
               </fieldset>
 
               <div class="export-options" id="batchExport" data-export-options>

@@ -16,6 +16,8 @@
   if (!panel) return;
 
   const OUTPUT_FOLDER = 'Fotos mejoradas - CrazyFotos';
+  const REPEATS_FOLDER = 'Repetidas';      // both inside OUTPUT_FOLDER
+  const DEFECTS_FOLDER = 'Con defectos';
   const STANDARD_EXT = new Set(['jpg', 'jpeg', 'png', 'webp']);
   const PREVIEW_EDGE = 1000;
   const THUMB_EDGE = 280;
@@ -38,6 +40,9 @@
   const readExportOptions = CrazyExport.bindControls($('batchExport'));
   const scopeBox = $('batchScope');
   const scopeInfo = $('batchScopeInfo');
+  const asideBox = $('batchAside');
+  const asideRepeats = $('batchAsideRepeats');
+  const asideDefects = $('batchAsideDefects');
   const progress = $('batchProgress');
   const progressFill = $('batchProgressFill');
   const progressText = $('batchProgressText');
@@ -233,22 +238,25 @@
     it.checkEl.checked = it.include;
     it.stateEl.hidden = !STATE_TEXT[it.status];
     it.stateEl.className = `batch-state is-${it.status}`;
-    it.stateEl.textContent = STATE_TEXT[it.status] || '';
-    it.stateEl.title = it.error || '';
+    it.stateEl.textContent = it.status === 'done' && it.savedIn ? 'Aparte ✓' : STATE_TEXT[it.status] || '';
+    it.stateEl.title = it.error || (it.savedIn ? `Guardada en «${it.savedIn}»` : '');
     const flag = scope() === 'filtered' ? it.flag : null;
     it.flagEl.hidden = !flag;
     it.flagEl.textContent = flag?.label || '';
     it.flagEl.title = flag ? flagText(flag) : '';
+    it.flagEl.classList.toggle('is-warn', Boolean(flag && !flag.reject));
   }
 
   function updateCount() {
     const n = items.filter(i => i.include).length;
     countLabel.textContent = `${n} de ${items.length} fotos seleccionadas`;
     runBtn.textContent = n ? `Mejorar ${n} foto${n === 1 ? '' : 's'} con ${styleKey() === 'alhaja' ? 'Alhaja Home' : 'Oppein'}` : 'Elige al menos una foto';
+    const aside = asideItems().length;
+    if (aside) runBtn.textContent = n ? `${runBtn.textContent} (+${aside} aparte)` : `Guardar ${aside} foto${aside === 1 ? '' : 's'} aparte`;
     if (checking) runBtn.textContent = 'Revisando fotos…';
-    runBtn.disabled = busy || checking || n === 0;
+    runBtn.disabled = busy || checking || n + aside === 0;
     $('batchScopeAll').textContent = `(${items.length})`;
-    $('batchScopeFiltered').textContent = scope() === 'filtered' && !checking ? `(${items.filter(i => !i.flag && i.status !== 'error').length})` : '';
+    $('batchScopeFiltered').textContent = scope() === 'filtered' && !checking ? `(${items.filter(i => !i.flag?.reject && !i.unreadable).length})` : '';
     toggleAllBtn.textContent = n === items.length ? 'Quitar todas' : 'Elegir todas';
   }
 
@@ -259,20 +267,32 @@
   });
 
   /* ── What to export: every photo, or without the bad and repeated ones ──── */
-  const flagText = (flag) => (flag.of ? `Repetida: se queda «${flag.of}»` : flag.label);
+  const flagText = (flag) => flag.all.join(' · ');
+
+  // Rejected photos that are saved too, but in their own subfolder. One ticked again by hand is
+  // exported with the rest.
+  function asideFolder(it) {
+    if (scope() !== 'filtered' || it.include || it.unreadable || !it.flag?.reject) return null;
+    if (it.flag.kind === 'repeat') return asideRepeats.checked ? REPEATS_FOLDER : null;
+    return asideDefects.checked ? DEFECTS_FOLDER : null;
+  }
+  const asideItems = () => (checking ? [] : items.filter(asideFolder));
+  for (const box of [asideRepeats, asideDefects]) box.addEventListener('change', () => updateCount());
 
   function resetScope() {
     checkToken++;
     checking = false;
     scopeInfo.textContent = '';
+    asideBox.hidden = true;
     document.querySelector('input[name="batchScope"][value="all"]').checked = true;
   }
 
   // The choice sets the ticks; after that the user can still change any of them by hand.
   function applyScope() {
     const filtered = scope() === 'filtered';
+    asideBox.hidden = !filtered;
     for (const it of items) {
-      it.include = !it.unreadable && !(filtered && it.flag);
+      it.include = !it.unreadable && !(filtered && it.flag?.reject);
       refreshItem(it);
     }
     if (selected) showName(selected);
@@ -298,18 +318,21 @@
     }
     const checked = list.filter(i => i.analysis);
     const flags = CrazyCheck.review(checked);
-    for (const it of list) it.flag = flags.get(it) || null;
+    const broken = { reject: true, kind: 'broken', label: 'Archivo dañado', all: ['No se puede abrir: archivo dañado o incompleto'] };
+    for (const it of list) it.flag = it.unreadable && !it.isRaw ? broken : flags.get(it) || null;
     checking = false;
     applyScope();
 
-    const count = (kind) => list.filter(i => i.flag?.kind === kind).length;
-    const parts = [['blur', 'borrosa'], ['dark', 'muy oscura'], ['burnt', 'quemada'], ['repeat', 'repetida']]
+    const count = (kind) => list.filter(i => i.flag?.reject && i.flag.kind === kind).length;
+    const parts = [['blur', 'desenfocada'], ['shaken', 'movida'], ['burnt', 'quemada'], ['dark', 'muy oscura'], ['broken', 'dañada'], ['repeat', 'repetida']]
       .map(([kind, word]) => [count(kind), word]).filter(([n]) => n)
       .map(([n, word]) => `${n} ${n === 1 ? word : word.split(' ').map(w => (w === 'muy' ? w : `${w}s`)).join(' ')}`);
-    const missed = list.length - checked.length;
+    const missed = list.filter(i => !i.analysis && !i.flag).length;
+    const doubts = list.filter(i => i.flag && !i.flag.reject).length;
     scopeInfo.textContent = (parts.length
       ? `Fuera: ${parts.join(', ')}.${count('repeat') ? ' De las repetidas se queda la mejor.' : ''} Si quieres recuperar alguna, marca su casilla.`
       : 'No se encontraron fotos malas ni repetidas.') +
+      (doubts ? ` ${doubts} con aviso azul: siguen dentro, pero conviene mirarlas.` : '') +
       (missed ? ` ${missed} no se ${missed === 1 ? 'pudo' : 'pudieron'} revisar.` : '');
   }
 
@@ -512,7 +535,8 @@
   const blockUnload = (e) => { e.preventDefault(); e.returnValue = ''; };
 
   runBtn.addEventListener('click', async () => {
-    const todo = items.filter(i => i.include);
+    const todo = items.filter(i => i.include || asideFolder(i));
+    const folders = new Map(todo.map(i => [i, asideFolder(i)]));
     if (busy || checking || !todo.length) return;
     const options = readExportOptions();
     const writeToFolder = dirHandle && await ensureWritable().catch(() => false);
@@ -537,10 +561,13 @@
     try {
       if (writeToFolder) outDir = await dirHandle.getDirectoryHandle(OUTPUT_FOLDER, { create: true });
       const driveOut = fromDrive ? await drive.ensureOutputFolder(OUTPUT_FOLDER) : null;
+      const driveDirs = new Map([[null, driveOut]]);   // subfolders, created when first needed
       for (let n = 0; n < todo.length; n++) {
         const it = todo[n];
         it.status = 'working';
         it.error = null;
+        it.savedIn = null;
+        const folder = folders.get(it);
         refreshItem(it);
         progressText.textContent = `Mejorando ${n + 1} de ${todo.length}: ${it.name}`;
         progressFill.style.width = `${(n / todo.length) * 100}%`;
@@ -549,19 +576,22 @@
           const blob = await improve(it, options);
           const name = outputName(it, options);
           if (driveOut) {
-            await drive.saveFile(driveOut, name, blob, it.drive.id);
+            if (!driveDirs.has(folder)) driveDirs.set(folder, await drive.ensureOutputFolder(folder, driveOut));
+            await drive.saveFile(driveDirs.get(folder), name, blob, it.drive.id);
           } else if (outDir) {
-            const fh = await outDir.getFileHandle(name, { create: true });
+            const dir = folder ? await outDir.getDirectoryHandle(folder, { create: true }) : outDir;
+            const fh = await dir.getFileHandle(name, { create: true });
             const ws = await fh.createWritable();
             await ws.write(blob);
             await ws.close();
           } else {
-            await zip.add(name, blob);
+            await zip.add(folder ? `${folder}/${name}` : name, blob);
             if (zip.size > ZIP_PART_BYTES && n < todo.length - 1) {
               downloadBlob(zip.finish(), `${OUTPUT_FOLDER} (parte ${zipPart++}).zip`);
             }
           }
           it.status = 'done';
+          it.savedIn = folder;
           ok++;
           savedBytes += blob.size;
         } catch (err) {
@@ -586,6 +616,10 @@
       progressText.textContent = failed
         ? `${ok} de ${todo.length} fotos guardadas en ${where}. Las marcadas con «Error» no se pudieron mejorar (pasa el ratón por encima para ver el motivo).`
         : `Listo: ${ok} foto${ok === 1 ? '' : 's'} guardada${ok === 1 ? '' : 's'} en ${where} (${CrazyExport.formatBytes(savedBytes)} en total).`;
+      const apart = [REPEATS_FOLDER, DEFECTS_FOLDER]
+        .map(f => [f, todo.filter(i => i.status === 'done' && i.savedIn === f).length]).filter(([, n]) => n)
+        .map(([f, n]) => `${n} en la subcarpeta «${f}»`);
+      if (apart.length) progressText.textContent += ` De ellas, ${apart.join(' y ')}.`;
       notify(failed ? `${failed} foto(s) no se pudieron mejorar.` : `Fotos guardadas en ${where}.`, failed ? 'error' : 'success');
     } catch (err) {
       progressText.textContent = `No se pudo guardar: ${err.message}`;

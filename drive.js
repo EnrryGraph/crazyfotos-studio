@@ -165,14 +165,16 @@
 
   // The app's folder in the user's My Drive. With drive.file, searches only see what this app
   // created, so this can never match another folder that happens to have the same name.
-  async function ensureOutputFolder(name) {
-    const q = `name = ${quote(name)} and mimeType = '${FOLDER_MIME}' and 'me' in owners and trashed = false`;
+  // With parentId, a subfolder of it.
+  async function ensureOutputFolder(name, parentId) {
+    const inside = parentId ? ` and ${quote(parentId)} in parents` : '';
+    const q = `name = ${quote(name)} and mimeType = '${FOLDER_MIME}' and 'me' in owners and trashed = false${inside}`;
     const found = await (await driveFetch(`${API}/files?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=files(id)`)).json();
     if (found.files?.[0]) return found.files[0].id;
     return (await (await driveFetch(`${API}/files?fields=id`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, mimeType: FOLDER_MIME })
+      body: JSON.stringify({ name, mimeType: FOLDER_MIME, ...(parentId ? { parents: [parentId] } : {}) })
     })).json()).id;
   }
 

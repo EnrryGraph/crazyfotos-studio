@@ -1459,3 +1459,6 @@
     .batch-scope:disabled .batch-style { opacity: 0.6; cursor: not-allowed; }
     .batch-flag { position: absolute; top: 32px; left: 6px; padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: #fbbf24; color: #1a1300; pointer-events: none; }
     .batch-flag[hidden] { display: none; }
+    .batch-flag.is-warn { background: #7cc4ff; color: #04233d; }
+    .batch-aside { display: grid; gap: 4px; }
+    .batch-aside[hidden] { display: none; }
