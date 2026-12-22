@@ -80,7 +80,7 @@
         <a href="#carpeta">Mejorar fotos</a>
         <a href="#estudio">Editor de fotos</a>
         <a href="#novedades" class="lr-badge-nav">
-          <span class="lr-icon-mini">v3.1</span>
+          <span class="lr-icon-mini">v3.2</span>
           Novedades
         </a>
         <a href="#galeria">Muestras</a>
@@ -231,9 +231,21 @@
                 <svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M19 9l3 3-3 3M9 19l3 3 3-3M2 12h20M12 2v20"/></svg>
                 Mover
               </button>
+              <button type="button" class="tool-btn" id="toolCrop" aria-pressed="false" title="Recortar, enderezar y elegir formato para redes">
+                <svg viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg>
+                Recortar
+              </button>
             </div>
 
             <div class="tool-group">
+              <button type="button" class="tool-btn" id="rotateLeft" aria-label="Rotar 90° a la izquierda" title="Rotar 90° a la izquierda">
+                <svg viewBox="0 0 24 24"><path d="M3 4v6h6"/><path d="M3.5 10a9 9 0 1 1-.4 4"/></svg>
+                Rotar
+              </button>
+              <button type="button" class="tool-btn" id="rotateRight" aria-label="Rotar 90° a la derecha" title="Rotar 90° a la derecha">
+                Rotar
+                <svg viewBox="0 0 24 24"><path d="M21 4v6h-6"/><path d="M20.5 10a9 9 0 1 0 .4 4"/></svg>
+              </button>
               <button class="tool-btn" id="undoBtn" data-cf-handler-5="" title="Deshacer último toque (Ctrl+Z)" disabled>
                 <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
                 Deshacer
@@ -242,7 +254,7 @@
           </div>
 
           <!-- Secondary Bar: Brush/Circle Selector, Brush Sizes & Zoom Controls -->
-          <div class="sub-tool-bar">
+          <div class="sub-tool-bar" id="subToolBar">
             <div class="retouch-options" id="retouchOptionsWrap">
               <div class="mode-pill-group" id="healModeGroup" title="Forma de retoque">
                 <button class="mode-pill active" id="modeBrush" data-cf-handler-6="">Pincel (Trazo)</button>
@@ -265,6 +277,27 @@
               <span class="zoom-readout" id="zoomReadout">100%</span>
               <button class="zoom-btn" data-cf-handler-13="" aria-label="Acercar">+</button>
               <button class="zoom-btn" data-cf-handler-14="" aria-label="Restablecer zoom">1:1</button>
+            </div>
+          </div>
+
+          <!-- Shown instead of the bar above while cropping -->
+          <div class="crop-bar" id="cropBar" hidden>
+            <div class="crop-ratios" role="group" aria-label="Formato del recorte">
+              <button type="button" class="crop-ratio" data-crop-ratio="free"><strong>Libre</strong><small>A tu gusto</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="original"><strong>Original</strong><small>Misma forma</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="9:16"><strong>9:16</strong><small>Reels, TikTok</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="16:9"><strong>16:9</strong><small>YouTube</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="4:5"><strong>4:5</strong><small>Instagram</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="1:1"><strong>1:1</strong><small>Cuadrado</small></button>
+              <button type="button" class="crop-ratio" data-crop-ratio="3:4"><strong>3:4</strong><small>Vertical</small></button>
+            </div>
+            <div class="crop-actions">
+              <label class="crop-angle" for="cropAngle">Enderezar
+                <input type="range" id="cropAngle" min="-20" max="20" step="0.5" value="0">
+                <output id="cropAngleVal" for="cropAngle">0°</output>
+              </label>
+              <button type="button" class="btn-pill btn-subtle" id="cropCancel">Cancelar</button>
+              <button type="button" class="btn-pill btn-red" id="cropApply">Aplicar recorte</button>
             </div>
           </div>
 
@@ -303,6 +336,20 @@
               <div class="canvas-viewport" id="canvasViewport">
                 <canvas id="editedCanvas"></canvas>
                 <canvas id="originalCanvas"></canvas>
+                <div class="crop-layer" id="cropLayer" hidden>
+                  <canvas id="cropCanvas"></canvas>
+                  <div class="crop-box" id="cropBox" tabindex="0" role="group" aria-label="Marco de recorte. Flechas para moverlo, Mayúsculas y flechas para cambiar su tamaño, Intro para aplicar">
+                    <span class="crop-size" id="cropSize"></span>
+                    <i class="crop-handle is-edge" data-crop-handle="n"></i>
+                    <i class="crop-handle is-edge" data-crop-handle="s"></i>
+                    <i class="crop-handle is-edge" data-crop-handle="w"></i>
+                    <i class="crop-handle is-edge" data-crop-handle="e"></i>
+                    <i class="crop-handle" data-crop-handle="nw"></i>
+                    <i class="crop-handle" data-crop-handle="ne"></i>
+                    <i class="crop-handle" data-crop-handle="sw"></i>
+                    <i class="crop-handle" data-crop-handle="se"></i>
+                  </div>
+                </div>
               </div>
               <div class="split-handle" id="splitHandle" role="slider" tabindex="0" aria-label="Comparar original y editado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></div>
               <div class="tool-hint-toast" id="toolHint">Pincel activo: arrastra sobre imperfecciones · Rueda del ratón para Zoom</div>
@@ -583,6 +630,7 @@
   <script src="/photo-check.js" defer></script>
   <script src="/look.js" defer></script>
   <script src="/app.js" defer></script>
+  <script src="/crop.js" defer></script>
   <script src="/drive.js" defer></script>
   <script src="/batch.js" defer></script>
 </body>

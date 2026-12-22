@@ -15,10 +15,11 @@ const fileInput = document.getElementById('fileInput');
     const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
     const editCtx = editedCanvas.getContext('2d', { willReadFrequently: true });
 
-    let sourceImage = null;
+    let sourceImage = null; // the photo without retouches (rotated or cropped, if it was)
+    let uploadedImage = null; // the photo exactly as it was opened, for "Restaurar"
     let currentFileName = 'crazyfotos_revelado';
     let activeProjectId = null;
-    let activeTool = 'compare'; // 'compare' | 'heal' | 'redeye' | 'pan'
+    let activeTool = 'compare'; // 'compare' | 'heal' | 'redeye' | 'pan' | 'crop'
     let healShape = 'brush'; // 'brush' | 'circle'
     let brushSizePx = 22;
 
@@ -330,13 +331,12 @@ const fileInput = document.getElementById('fileInput');
         return;
       }
 
-      sourceImage = img;
+      if (activeTool === 'crop') setActiveTool('compare', document.getElementById('toolCompare'));
+      uploadedImage = img;
       activeProjectId = null;
       clearUndo();
-      workDirty = false;
       dropEmpty.style.display = 'none';
       compareStage.classList.add('active');
-      resetZoom();
 
       if (options.isRaw) {
         formatTag.textContent = options.badgeText || 'RAW';
@@ -347,6 +347,29 @@ const fileInput = document.getElementById('fileInput');
         formatTag.classList.remove('visible');
         rawModeBanner.classList.remove('visible');
       }
+
+      setPhoto(img);
+      document.getElementById('openStyleChooser').disabled = false;
+
+      if (offerStyleOnLoad) {
+        offerStyleOnLoad = false;
+        // A newly uploaded photo starts neutral, then the user picks a style.
+        setAllSliders(null);
+        markPreset(null);
+        editedCanvas.style.filter = 'none';
+        renderImage();
+        requestAnimationFrame(openStyleChooser);
+      }
+    }
+
+    // Puts a photo on the editor's canvases. work: its retouched copy, when there are retouches.
+    // Also used after rotating, cropping, undoing those steps and restoring the upload.
+    function setPhoto(img, work = null) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      sourceImage = img;
+      workDirty = Boolean(work);
+      resetZoom();
 
       // workCanvas keeps the full-resolution photo (retouches are applied there);
       // the two visible canvases only hold a screen-sized preview, so every slider move stays fast.
@@ -364,7 +387,7 @@ const fileInput = document.getElementById('fileInput');
       const origCtx = originalCanvas.getContext('2d');
       origCtx.imageSmoothingQuality = 'high';
       origCtx.drawImage(img, 0, 0, pw, ph);
-      workCtx.drawImage(img, 0, 0);
+      workCtx.drawImage(work || img, 0, 0);
       previewSrc.width = pw;
       previewSrc.height = ph;
       syncPreview();
@@ -372,17 +395,7 @@ const fileInput = document.getElementById('fileInput');
       updateResolutionLabel();
       renderImage();
       requestAnimationFrame(() => setComparePosition(50));
-      document.getElementById('openStyleChooser').disabled = false;
-
-      if (offerStyleOnLoad) {
-        offerStyleOnLoad = false;
-        // A newly uploaded photo starts neutral, then the user picks a style.
-        setAllSliders(null);
-        markPreset(null);
-        editedCanvas.style.filter = 'none';
-        renderImage();
-        requestAnimationFrame(openStyleChooser);
-      }
+      if (activeTool === 'crop') window.CrazyCrop?.open(); // the frame starts over on the new shape
     }
 
     /* Zoom & Pan Controls */
@@ -395,7 +408,7 @@ const fileInput = document.getElementById('fileInput');
     }
 
     function changeZoom(delta) {
-      if (!sourceImage) return;
+      if (!sourceImage || activeTool === 'crop') return;
       zoomLevel = Math.min(4, Math.max(0.5, +(zoomLevel + delta).toFixed(2)));
       if (zoomLevel === 1) { panX = 0; panY = 0; }
       applyViewportTransform();
@@ -451,14 +464,18 @@ const fileInput = document.getElementById('fileInput');
         hint.classList.remove('visible');
       }
     }
-    /* Tool Switching (Comparar / Retocar manchas / Ojos Rojos / Mover) */
+    // Ends a brush stroke that is still being drawn and saves it as an undo step.
+    function finishStroke() {
+      if (!isDrawingStroke) return;
+      isDrawingStroke = false;
+      lastStrokePt = null;
+      commitUndoStep();
+      renderImage();
+    }
+
+    /* Tool Switching (Comparar / Retocar manchas / Ojos Rojos / Mover / Recortar) */
     function setActiveTool(tool, btn) {
-      if (isDrawingStroke) {
-        isDrawingStroke = false;
-        lastStrokePt = null;
-        commitUndoStep();
-        renderImage();
-      }
+      finishStroke();
       isSliding = false;
       isPanning = false;
       activeTool = tool;
@@ -471,6 +488,12 @@ const fileInput = document.getElementById('fileInput');
       const isRetouch = tool === 'heal' || tool === 'redeye';
       compareStage.classList.toggle('retouch-mode', isRetouch);
       compareStage.classList.toggle('pan-mode', tool === 'pan');
+      const cropping = tool === 'crop';
+      compareStage.classList.toggle('crop-mode', cropping);
+      document.getElementById('subToolBar').hidden = cropping;
+      if (cropping) resetZoom();
+      if (cropping) window.CrazyCrop?.open();
+      else window.CrazyCrop?.close();
 
       // The split comparison only makes sense in 'compare'; the other tools work on the edited photo.
       const comparing = tool === 'compare';
@@ -532,7 +555,7 @@ const fileInput = document.getElementById('fileInput');
 
     /* Pointer & Multi-Touch Interactions (Pinch-to-Zoom, 2-Finger Pan, Brush Stroke, Circle, Split) */
     compareStage.addEventListener('pointerdown', (e) => {
-      if (!sourceImage) return;
+      if (!sourceImage || activeTool === 'crop') return; // crop.js handles its own frame
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { compareStage.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
 
@@ -878,6 +901,7 @@ const fileInput = document.getElementById('fileInput');
       const deferSharpen = quick && a.sharpen > 0;
       renderAdjusted(editCtx, previewSrc, editedCanvas.width, editedCanvas.height, a, previewScale, !isDrawingStroke && !deferSharpen);
       if (deferSharpen && !isDrawingStroke) fullRenderTimer = setTimeout(() => renderImage(), 160);
+      if (activeTool === 'crop') window.CrazyCrop?.refresh();
     }
 
     // Unsharp mask: out = src·(1 + 4k) − k·(up + down + left + right).
@@ -938,8 +962,13 @@ const fileInput = document.getElementById('fileInput');
       const tiles = Array.from(pendingPatch.values());
       const bytes = tiles.reduce((sum, t) => sum + t.data.data.length, 0);
       pendingPatch = null;
-      undoStack.push({ tiles, bytes });
       workDirty = true;
+      pushUndo({ tiles, bytes });
+    }
+
+    // step: { tiles } for retouches, or { undo } (a function) for rotating and cropping.
+    function pushUndo(step) {
+      undoStack.push(step);
       let total = undoStack.reduce((sum, s) => sum + s.bytes, 0);
       while (undoStack.length > 1 && (undoStack.length > MAX_UNDO_STEPS || total > MAX_UNDO_BYTES)) {
         total -= undoStack.shift().bytes;
@@ -966,6 +995,11 @@ const fileInput = document.getElementById('fileInput');
       }
       const step = undoStack.pop();
       if (!step) return;
+      if (step.undo) {
+        step.undo();
+        updateUndoButton();
+        return;
+      }
       for (const t of step.tiles) {
         workCtx.putImageData(t.data, t.x, t.y);
         syncPreview(t.x, t.y, t.x + t.data.width, t.y + t.data.height);
@@ -1016,13 +1050,9 @@ const fileInput = document.getElementById('fileInput');
       editedCanvas.style.filter = 'none';
       resetZoom();
       if (sourceImage) {
-        workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
-        workCtx.drawImage(sourceImage, 0, 0);
-        syncPreview();
         clearUndo();
-        workDirty = false;
+        setPhoto(uploadedImage); // also undoes rotating and cropping
       }
-      renderImage();
     }
 
     /* Estilos de marca (sección debajo del editor) */
